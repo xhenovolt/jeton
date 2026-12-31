@@ -1,0 +1,49 @@
+'use client';
+
+import { useState } from 'react';
+import { Ask, Head, Loaded, Pages, Panel, Pick, Pill, Rows, Search, Stat, Stats, num, ugx, useDrais, useMe, when, words } from '@/components/drais-control/kit';
+import { Button } from '@/components/ui/button';
+
+export default function Money() {
+  const me = useMe(); const [q, setQ] = useState(''); const [status, setStatus] = useState(''); const [page, setPage] = useState(1); const [ask, setAsk] = useState(null);
+  const bi = useDrais(me.has('bi.view') ? 'bi' : null); const wallet = useDrais(me.has('wallet.view') ? 'wallet' : null);
+  const pay = useDrais(me.has('payments.view') ? `payments?${new URLSearchParams({ page: String(page), limit: '25', ...(q ? { q } : {}), ...(status ? { status } : {}) })}` : null);
+  return (
+    <div className="space-y-6">
+      <Head title="Money" note="Withdrawals, bills and staff pay are made in the DRAIS Control Center." load={{ loading: bi.loading || wallet.loading || pay.loading, reload: () => { bi.reload(); wallet.reload(); pay.reload(); } }} />
+      {me.has('wallet.view') && <Loaded load={wallet}>{(d) => (d.configured === false ? <p className="text-sm text-muted-foreground">MarzPay is not set up in DRAIS.</p> : (
+        <>
+          <Stats>
+            <Stat label="MarzPay balance" value={d.balance ? ugx(d.balance.availableUgx) : 'Not known'} note={d.balanceError ?? (d.balance?.frozen ? 'The account is frozen' : 'Can be withdrawn')} />
+            {d.balance?.cardUgx != null && <Stat label="From cards" value={ugx(d.balance.cardUgx)} note={d.balance.cardHeldUgx ? `${ugx(d.balance.cardHeldUgx)} held` : null} />}
+          </Stats>
+          <Panel title="Money sent" flush><Rows rows={d.withdrawals.slice(0, 15)} id={(w) => w.reference} empty="Nothing has been sent yet." cols={[
+            { label: 'To', cell: (w) => w.payeeName ?? w.itemName ?? w.phone ?? '–' }, { label: 'Kind', cell: (w) => words(w.kind) }, { label: 'Amount', right: true, cell: (w) => ugx(w.amountUgx) }, { label: 'Fee', right: true, cell: (w) => (w.chargeUgx == null ? '–' : ugx(w.chargeUgx)) }, { label: 'State', cell: (w) => <Pill value={w.status} /> }, { label: 'By', cell: (w) => w.userName ?? '–' }, { label: 'When', cell: (w) => when(w.createdAt) }]} /></Panel>
+        </>))}</Loaded>}
+      {me.has('bi.view') && <Loaded load={bi}>{(d) => (
+        <Stats>
+          <Stat label="Income a month from plans" value={`${d.currency} ${num(d.mrr)}`} note={`${d.currency} ${num(d.arr)} a year`} />
+          <Stat label="Invoices paid in 30 days" value={`${d.currency} ${num(d.revenue.last_30d)}`} note={`${d.currency} ${num(d.revenue.all_time)} in all`} />
+          <Stat label="Invoices not paid" value={`${d.currency} ${num(d.outstanding)}`} />
+          <Stat label="Schools lost in 30 days" value={num(d.churn_30d)} />
+        </Stats>)}</Loaded>}
+      {me.has('payments.view') && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Search placeholder="School, receipt or reference" onSearch={(t) => { setPage(1); setQ(t); }} />
+            <Pick label="State" value={status} onChange={(v) => { setPage(1); setStatus(v); }} options={[['', 'All payments'], ['successful', 'Successful'], ['pending', 'Pending'], ['review', 'Needs review'], ['failed', 'Failed']]} />
+          </div>
+          <Loaded load={pay}>{(d) => (
+            <Panel title="Online payments" note={`${ugx(d.paidUgx)} received${d.needReview ? `, ${num(d.needReview)} to review` : ''}`} flush>
+              <Rows rows={d.payments} id={(p) => p.reference} empty="No payments here." cols={[
+                { label: 'School', cell: (p) => <div>{p.school ?? '–'}<p className="text-xs font-normal text-muted-foreground">{p.description ?? words(p.purpose)}</p></div> }, { label: 'Receipt', cell: (p) => p.receiptNo }, { label: 'Amount', right: true, cell: (p) => ugx(p.amountUgx) }, { label: 'Paid from', cell: (p) => p.phone ?? words(p.network) },
+                { label: 'State', cell: (p) => <div><Pill value={p.status} />{p.reason && <p className="mt-1 text-xs text-muted-foreground">{p.reason}</p>}</div> }, { label: 'When', cell: (p) => when(p.paidAt ?? p.createdAt) },
+                { label: '', right: true, cell: (p) => me.can('payments.recheck') && ['pending', 'review', 'initiated', 'failed'].includes(p.status) && <Button size="sm" variant="outline" onClick={() => setAsk({ title: 'Check again', text: `Asks MarzPay about ${p.receiptNo}. It is counted only if it was really paid, and only once.`, button: 'Check', path: 'payments', body: () => ({ action: 'recheck', reference: p.reference }), done: (a) => `MarzPay says: ${words(a.status).toLowerCase()}` })}>Check again</Button> },
+              ]} />
+              <Pages page={d.page} pages={d.pages} total={d.total} onPage={setPage} />
+            </Panel>)}</Loaded>
+        </>)}
+      <Ask ask={ask} onClose={() => setAsk(null)} onDone={pay.reload} />
+    </div>
+  );
+}

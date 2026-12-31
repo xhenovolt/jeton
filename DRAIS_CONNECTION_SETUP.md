@@ -1,3 +1,12 @@
+# Run DRAIS from Jeton
+
+1. In the hosting settings of Jeton set `ENCRYPTION_KEY` (see below). `DRAIS_CONTROL_URL` is the address of DRAIS; without it the address in `DRAIS_PLATFORM_BASE_URL` is used.
+2. In Jeton open DRAIS Control, Connection, and make a key.
+3. In the DRAIS Control Center open Access & security, Jeton, and paste it. Choose what Jeton may do.
+4. Each person links their own Control Center account on the same Connection page.
+
+The rest of this file is about the older connection.
+
 # DRAIS Connection Setup Guide
 
 ## Your DRAIS Credentials

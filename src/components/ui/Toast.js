@@ -74,6 +74,7 @@ export function ToastProvider({ children }) {
     warning: (msg, opts) => toast('warning', msg, opts),
     info:    (msg, opts) => toast('info', msg, opts),
     dismiss,
+    showToast: (message, type = 'info') => toast(type, message),
     // Legacy addToast support
     addToast: ({ type, title, message }) => toast(type, message, { title }),
   }), [toast, dismiss]);

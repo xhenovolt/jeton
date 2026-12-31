@@ -1,6 +1,6 @@
 {
   "name": "jeton",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "check:contrast": "node --input-type=module < scripts/check-contrast.js",
-    "test": "node --import ./tests/_resolve.mjs tests/template-engine.test.mjs && node --import ./tests/_resolve.mjs tests/clause-engine.test.mjs && node --import ./tests/_resolve.mjs tests/security.test.mjs"
+    "test": "node --import ./tests/_resolve.mjs tests/template-engine.test.mjs && node --import ./tests/_resolve.mjs tests/clause-engine.test.mjs && node --import ./tests/_resolve.mjs tests/security.test.mjs && node --import ./tests/_resolve.mjs tests/drais-control.test.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",

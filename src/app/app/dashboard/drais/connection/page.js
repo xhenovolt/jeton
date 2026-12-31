@@ -4,9 +4,10 @@
  * DRAIS — Connection & Webhooks.
  * Shows the live platform connection status, the webhooks registered with DRAIS,
  * and a one-click button to register THIS Jeton's receiver (DRAIS mints the
- * signing secret; we store it so auto-suspend-on-expiry works immediately).
+ * signing secret; we store it). The LinkPanel at the top is the link for running DRAIS from here.
  */
 import { useState, useEffect, useCallback } from 'react';
+import LinkPanel from '@/components/drais-control/LinkPanel';
 import { RefreshCw, Plug, CheckCircle, XCircle, Webhook, AlertTriangle } from 'lucide-react';
 
 const j = (u, opts) => fetch(u, opts).then((r) => r.json());
@@ -48,16 +49,20 @@ export default function DraisConnectionPage() {
   const receiverConfigured = !!hooks?.receiver_configured;
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-3xl p-4 md:p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">DRAIS Connection</h1>
-          <p className="text-sm text-gray-500">Platform link & event webhooks</p>
+          <p className="text-sm text-gray-500">Run DRAIS from Jeton, and receive its events</p>
         </div>
         <button onClick={load} disabled={loading} className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-sm">
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
+
+      <LinkPanel />
+
+      <h2 className="pt-2 text-lg font-semibold text-foreground">School events</h2>
 
       {/* Connection status */}
       <div className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 p-4">
@@ -65,7 +70,7 @@ export default function DraisConnectionPage() {
           <Plug className={connected ? 'text-green-500' : 'text-red-500'} size={22} />
           <div className="flex-1">
             <p className="font-semibold text-gray-900 dark:text-white">
-              {connected ? 'Connected to DRAIS' : 'Not connected'}
+              {connected ? 'Events can be registered' : 'The older platform token does not work'}
             </p>
             <p className="text-xs text-gray-500">
               {connected ? 'Platform token valid — live data is flowing.' : (health?.error || 'Check DRAIS_PLATFORM_BASE_URL / DRAIS_PLATFORM_TOKEN.')}
@@ -86,7 +91,7 @@ export default function DraisConnectionPage() {
         </div>
 
         <p className="text-sm text-gray-500">
-          Registering lets DRAIS push events to Jeton (auto-suspend on subscription expiry, payment alerts, etc.).
+          Registering lets DRAIS push events to Jeton (ended subscriptions, payments and similar).
           DRAIS generates the signing secret; Jeton stores it automatically.
         </p>
 

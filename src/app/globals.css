@@ -20,6 +20,7 @@
   --color-accent: rgb(var(--accent));
   --color-accent-foreground: rgb(var(--accent-foreground));
   --color-destructive: rgb(var(--destructive));
+  --color-destructive-foreground: rgb(255 255 255);
   --color-border: rgb(var(--border));
   --color-input: rgb(var(--input));
   --color-ring: rgb(var(--ring));

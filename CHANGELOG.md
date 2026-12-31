@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.2.0 — 2027-01-01 — DRAIS can be run from Jeton: schools, plans, machines, payments, messages, monitoring and activity, with each person's own DRAIS permissions
+
 ## 1.1.4 — 2027-01-01 — safer sign-in, opening one school works again, DRAIS schools are no longer suspended automatically
 
 ## 1.1.3 — 2026-07-28 — Navbar crashed on null menu — coerce filter result
