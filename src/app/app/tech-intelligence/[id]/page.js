@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import { ChevronLeft, Plus, Trash2, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 
-export default function TechStackDetailPage({ params }) {
-  const { id } = params;
+export default function TechStackDetailPage() {
+  const { id } = useParams();
   const [stack, setStack] = useState(null);
   const [items, setItems] = useState([]);
   const [linkedSystems, setLinkedSystems] = useState([]);

@@ -27,7 +27,7 @@ export async function verifyAuth(request) {
 
     const session = await getSession(sessionId);
     if (!session) {
-      console.warn('[Auth] Session invalid or expired:', sessionId);
+      console.warn('[Auth] Session invalid or expired');
       return null;
     }
 

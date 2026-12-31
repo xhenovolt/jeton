@@ -1,30 +1,31 @@
-import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/permissions.js';
+import { query } from '@/lib/db.js';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 /**
  * GET /api/systems/[id]/tech-stack
  * Fetch tech stack for a system
  */
 export async function GET(req, { params }) {
-  const { id } = params;
+  const perm = await requirePermission(req, 'systems.view');
+  if (perm instanceof NextResponse) return perm;
+
+  const { id } = await params;
   const { searchParams } = new URL(req.url);
   const stackId = searchParams.get('stackId');
   
   try {
     if (stackId) {
       // Get specific tech stack entry
-      const result = await pool.query(
+      const result = await query(
         'SELECT * FROM system_tech_stack WHERE id = $1 AND system_id = $2',
         [stackId, id]
       );
       return NextResponse.json(result.rows[0] || null);
     } else {
       // Get all tech stack entries for system
-      const result = await pool.query(
+      const result = await query(
         'SELECT * FROM system_tech_stack WHERE system_id = $1 ORDER BY created_at DESC',
         [id]
       );
@@ -44,11 +45,14 @@ export async function GET(req, { params }) {
  * Add/update tech stack for a system
  */
 export async function POST(req, { params }) {
-  const { id } = params;
+  const perm = await requirePermission(req, 'systems.edit');
+  if (perm instanceof NextResponse) return perm;
+
+  const { id } = await params;
   const { language, framework, database, platform, notes } = await req.json();
   
   try {
-    const result = await pool.query(
+    const result = await query(
       `INSERT INTO system_tech_stack (system_id, language, framework, database, platform, notes)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
@@ -70,7 +74,10 @@ export async function POST(req, { params }) {
  * Update tech stack entry
  */
 export async function PUT(req, { params }) {
-  const { id } = params;
+  const perm = await requirePermission(req, 'systems.edit');
+  if (perm instanceof NextResponse) return perm;
+
+  const { id } = await params;
   const { searchParams } = new URL(req.url);
   const stackId = searchParams.get('stackId');
   
@@ -84,7 +91,7 @@ export async function PUT(req, { params }) {
   const { language, framework, database, platform, notes } = await req.json();
   
   try {
-    const result = await pool.query(
+    const result = await query(
       `UPDATE system_tech_stack 
        SET language = COALESCE($2, language),
            framework = COALESCE($3, framework),
@@ -119,7 +126,10 @@ export async function PUT(req, { params }) {
  * Delete tech stack entry
  */
 export async function DELETE(req, { params }) {
-  const { id } = params;
+  const perm = await requirePermission(req, 'systems.delete');
+  if (perm instanceof NextResponse) return perm;
+
+  const { id } = await params;
   const { searchParams } = new URL(req.url);
   const stackId = searchParams.get('stackId');
   
@@ -131,7 +141,7 @@ export async function DELETE(req, { params }) {
   }
   
   try {
-    const result = await pool.query(
+    const result = await query(
       'DELETE FROM system_tech_stack WHERE id = $1 AND system_id = $2 RETURNING id',
       [stackId, id]
     );

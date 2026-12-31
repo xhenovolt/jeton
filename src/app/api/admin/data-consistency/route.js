@@ -1,44 +1,45 @@
-import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/permissions.js';
+import { query } from '@/lib/db.js';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 /**
  * GET /api/admin/data-consistency/scan
  * Scan database for orphaned and inconsistent records
  */
 export async function GET(req) {
+  const perm = await requirePermission(req, 'settings.manage');
+  if (perm instanceof NextResponse) return perm;
+
   try {
     const results = {};
     
     // Check orphaned users
-    const orphanedUsers = await pool.query(`
+    const orphanedUsers = await query(`
       SELECT COUNT(*) as count FROM v_orphaned_users
     `);
     results.orphaned_users = orphanedUsers.rows[0].count;
     
     // Check orphaned staff
-    const orphanedStaff = await pool.query(`
+    const orphanedStaff = await query(`
       SELECT COUNT(*) as count FROM v_orphaned_staff
     `);
     results.orphaned_staff = orphanedStaff.rows[0].count;
     
     // Check invalid roles
-    const invalidRoles = await pool.query(`
+    const invalidRoles = await query(`
       SELECT COUNT(*) as count FROM v_invalid_roles
     `);
     results.invalid_roles = invalidRoles.rows[0].count;
     
     // Check inconsistent currencies
-    const inconsistentCurrencies = await pool.query(`
+    const inconsistentCurrencies = await query(`
       SELECT COUNT(*) as count FROM v_inconsistent_currencies
     `);
     results.inconsistent_currencies = inconsistentCurrencies.rows[0].count;
     
     // Check NULL descriptions in operations_log
-    const nullDescriptions = await pool.query(`
+    const nullDescriptions = await query(`
       SELECT COUNT(*) as count FROM operations_log WHERE description IS NULL OR TRIM(description) = ''
     `);
     results.null_operation_descriptions = nullDescriptions.rows[0].count;
@@ -62,20 +63,23 @@ export async function GET(req) {
  * Fix known data consistency issues
  */
 export async function POST(req) {
+  const perm = await requirePermission(req, 'settings.manage');
+  if (perm instanceof NextResponse) return perm;
+
   const { issue_type } = await req.json();
   
   try {
-    const result = await pool.query('SELECT * FROM cleanup_orphaned_records()');
+    const result = await query('SELECT * FROM cleanup_orphaned_records()');
     
     // Fix NULL descriptions
-    await pool.query(`
+    await query(`
       UPDATE operations_log 
       SET description = COALESCE(NULLIF(TRIM(description), ''), 'Operation completed')
       WHERE description IS NULL OR TRIM(description) = ''
     `);
     
     // Fix inconsistent currencies by setting to UGX
-    await pool.query(`
+    await query(`
       UPDATE payments 
       SET currency = 'UGX'
       WHERE currency IS NULL

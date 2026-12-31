@@ -23,7 +23,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const result = await getSchoolById(id);
 
     if (!result.success) {
@@ -55,7 +55,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     const result = await updateSchool(id, body);

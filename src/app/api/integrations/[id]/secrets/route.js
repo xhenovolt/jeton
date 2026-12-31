@@ -17,7 +17,7 @@ export async function GET(request, { params }) {
 
   try {
     const { auth } = perm;
-    const { id } = params;
+    const { id } = await params;
 
     // Get token from query parameters or headers
     const url = new URL(request.url);

@@ -13,7 +13,7 @@ export async function GET(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id, intelligenceId } = params;
+    const { id, intelligenceId } = await params;
 
     const result = await query(
       `SELECT 
@@ -56,7 +56,7 @@ export async function PATCH(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id, intelligenceId } = params;
+    const { id, intelligenceId } = await params;
     const updates = await request.json();
 
     // Check ownership/permissions
@@ -130,7 +130,7 @@ export async function DELETE(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id, intelligenceId } = params;
+    const { id, intelligenceId } = await params;
 
     // Check ownership/permissions
     const existing = await query(

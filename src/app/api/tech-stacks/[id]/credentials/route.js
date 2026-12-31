@@ -1,25 +1,28 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/permissions.js';
 import { query } from '@/lib/db.js';
-import crypto from 'crypto';
+import { encryptSecret, isEncryptionKeyValid } from '@/lib/encryption.js';
+import { readOldCredential } from '@/lib/old-credentials.js';
 
-// Simple encryption for credentials (in production, use a proper key management service)
-const ENCRYPTION_KEY = process.env.CREDENTIALS_ENCRYPTION_KEY || '0'.repeat(32);
-
-function encryptValue(value) {
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv('aes-256-cbc', Buffer.from(ENCRYPTION_KEY.padEnd(32)), iv);
-  let encrypted = cipher.update(value, 'utf-8', 'hex');
-  encrypted += cipher.final('hex');
-  return `${iv.toString('hex')}:${encrypted}`;
-}
-
-function decryptValue(encrypted) {
-  const [iv, encryptedData] = encrypted.split(':');
-  const decipher = crypto.createDecipheriv('aes-256-cbc', Buffer.from(ENCRYPTION_KEY.padEnd(32)), Buffer.from(iv, 'hex'));
-  let decrypted = decipher.update(encryptedData, 'hex', 'utf-8');
-  decrypted += decipher.final('utf-8');
-  return decrypted;
+/**
+ * Values saved before 1.1.4 may be locked with a key that was written in this
+ * public code. Lock them again with ENCRYPTION_KEY. New values have no colon.
+ */
+async function relockOldCredentials(stackId) {
+  if (!isEncryptionKeyValid()) return;
+  const old = await query(
+    `SELECT id, value_encrypted FROM tech_stack_credentials
+      WHERE tech_stack_id = $1 AND value_encrypted LIKE '%:%'`,
+    [stackId]
+  );
+  for (const row of old.rows) {
+    const plain = readOldCredential(row.value_encrypted);
+    if (plain === null) continue; // locked with a key we no longer have: leave it alone
+    await query(
+      'UPDATE tech_stack_credentials SET value_encrypted = $1 WHERE id = $2 AND value_encrypted = $3',
+      [encryptSecret(plain), row.id, row.value_encrypted]
+    );
+  }
 }
 
 export async function GET(request, { params }) {
@@ -27,7 +30,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
 
     const result = await query(
       `SELECT id, key_name, description, created_at 
@@ -36,6 +39,8 @@ export async function GET(request, { params }) {
        ORDER BY created_at`,
       [id]
     );
+
+    await relockOldCredentials(id).catch((e) => console.error('[credentials] relock failed:', e.message));
 
     // Return only metadata, never the encrypted value
     return NextResponse.json({ credentials: result.rows });
@@ -49,14 +54,20 @@ export async function POST(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const { key_name, value, description } = await request.json();
 
     if (!key_name || !value) {
       return NextResponse.json({ error: 'Key name and value required' }, { status: 400 });
     }
 
-    const encryptedValue = encryptValue(value);
+    if (!isEncryptionKeyValid()) {
+      return NextResponse.json(
+        { error: 'Credentials cannot be saved until ENCRYPTION_KEY is set in the hosting settings.' },
+        { status: 503 }
+      );
+    }
+    const encryptedValue = encryptSecret(value);
 
     const result = await query(
       `INSERT INTO tech_stack_credentials (tech_stack_id, key_name, value_encrypted, description)

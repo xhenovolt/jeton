@@ -7,7 +7,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
 
     const stack = await query(
       `SELECT * FROM tech_stacks WHERE id = $1`,
@@ -43,7 +43,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const { name, description } = await request.json();
 
     const result = await query(
@@ -72,7 +72,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
 
     // Check if stack is linked to systems
     const linkedSystems = await query(

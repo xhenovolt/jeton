@@ -12,7 +12,7 @@ export async function GET(request, { params }) {
     const perm = await requirePermission(request, 'systems.view');
     if (perm instanceof NextResponse) return perm;
 
-    const { id } = params;
+    const { id } = await params;
 
     const result = await query(
       `SELECT * FROM system_architecture WHERE system_id = $1`,
@@ -56,7 +56,7 @@ async function updateArchitecture(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     // Validate system exists

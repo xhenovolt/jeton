@@ -19,14 +19,11 @@ async function getCloudinaryConfig() {
     if (result.rows.length > 0) return result.rows;
   } catch {}
 
-  // Fallback to env
-  return [{
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'dttdnpgwv',
-    api_key: process.env.CLOUDINARY_API_KEY || '927624812139815',
-    api_secret: process.env.CLOUDINARY_API_SECRET || 'PP-OjxHj7eCSA7OyAOUIQpHkDo4',
-    account_name: 'primary',
-    is_primary: true,
-  }];
+  // Fallback to environment settings. Never a value written in the code.
+  const { CLOUDINARY_CLOUD_NAME, NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET } = process.env;
+  const cloud_name = CLOUDINARY_CLOUD_NAME || NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  if (!cloud_name || !CLOUDINARY_API_KEY || !CLOUDINARY_API_SECRET) return [];
+  return [{ cloud_name, api_key: CLOUDINARY_API_KEY, api_secret: CLOUDINARY_API_SECRET, account_name: 'primary', is_primary: true }];
 }
 
 function getResourceType(mimeType) {
@@ -84,6 +81,12 @@ export async function POST(request) {
 
     // Get Cloudinary config (try primary, fallback to secondary)
     const accounts = await getCloudinaryConfig();
+    if (accounts.length === 0) {
+      return NextResponse.json({
+        success: false,
+        error: 'File storage is not set up. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the hosting settings.',
+      }, { status: 503 });
+    }
     let uploadResult = null;
     let usedAccount = null;
 

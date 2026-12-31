@@ -7,7 +7,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id, itemId } = params;
+    const { id, itemId } = await params;
     const { type, name, version, notes } = await request.json();
 
     const result = await query(
@@ -37,7 +37,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id, itemId } = params;
+    const { id, itemId } = await params;
 
     const result = await query(
       `DELETE FROM tech_stack_items WHERE id = $1 AND tech_stack_id = $2 RETURNING id`,

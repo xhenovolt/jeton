@@ -7,7 +7,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const { status, approved_by } = await request.json();
 
     if (!status) {

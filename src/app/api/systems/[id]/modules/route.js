@@ -8,7 +8,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id } = params;
+    const { id } = await params;
     
     const result = await query(
       `SELECT * FROM system_modules 
@@ -30,7 +30,7 @@ export async function POST(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { module_name, description, status, module_url, version } = body;
     

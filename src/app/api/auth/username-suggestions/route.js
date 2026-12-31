@@ -3,7 +3,8 @@
  * POST: Get username suggestions when desired username is taken
  */
 
-import { query } from '@/lib/db';
+import { query } from '@/lib/db.js';
+import { verifyAuth } from '@/lib/auth-utils.js';
 
 
 
@@ -39,6 +40,9 @@ function generateVariations(username) {
 
 export async function POST(request) {
   try {
+    if (!(await verifyAuth(request))) {
+      return Response.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
     const body = await request.json();
     const { username } = body;
 

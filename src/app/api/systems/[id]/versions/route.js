@@ -12,7 +12,7 @@ export async function GET(request, { params }) {
     const perm = await requirePermission(request, 'systems.view');
     if (perm instanceof NextResponse) return perm;
 
-    const { id } = params;
+    const { id } = await params;
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get('limit') || '50', 10);
     const offset = parseInt(searchParams.get('offset') || '0', 10);
@@ -62,7 +62,7 @@ export async function POST(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id } = params;
+    const { id } = await params;
     const { version_name, version_number, release_notes, changelog, has_breaking_changes, migration_notes } = await request.json();
 
     if (!version_name || !version_number) {

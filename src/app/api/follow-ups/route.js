@@ -1,22 +1,23 @@
-import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/permissions.js';
+import { query } from '@/lib/db.js';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 /**
  * GET /api/follow-ups
  * Get all follow-ups (now fetching from centralized table)
  */
 export async function GET(req) {
+  const perm = await requirePermission(req, 'prospects.view');
+  if (perm instanceof NextResponse) return perm;
+
   try {
     const { searchParams } = new URL(req.url);
     const prospectId = searchParams.get('prospect_id');
     const userId = searchParams.get('user_id');
     const status = searchParams.get('status');
     
-    let query = `
+    let sql = `
       SELECT 
         f.*,
         p.name as prospect_name,
@@ -32,21 +33,21 @@ export async function GET(req) {
     let paramIndex = 1;
     
     if (prospectId) {
-      query += ` AND f.prospect_id = $${paramIndex++}`;
+      sql += ` AND f.prospect_id = $${paramIndex++}`;
       params.push(prospectId);
     }
     if (userId) {
-      query += ` AND f.user_id = $${paramIndex++}`;
+      sql += ` AND f.user_id = $${paramIndex++}`;
       params.push(userId);
     }
     if (status) {
-      query += ` AND f.status = $${paramIndex++}`;
+      sql += ` AND f.status = $${paramIndex++}`;
       params.push(status);
     }
     
-    query += ' ORDER BY f.created_at DESC';
+    sql += ' ORDER BY f.created_at DESC';
     
-    const result = await pool.query(query, params);
+    const result = await query(sql, params);
     return NextResponse.json(result.rows);
   } catch (error) {
     console.error('Error fetching follow-ups:', error);
@@ -62,6 +63,9 @@ export async function GET(req) {
  * Create a new follow-up
  */
 export async function POST(req) {
+  const perm = await requirePermission(req, 'prospects.create');
+  if (perm instanceof NextResponse) return perm;
+
   const { prospect_id, user_id, description, status, follow_up_date } = await req.json();
   
   if (!prospect_id) {
@@ -72,7 +76,7 @@ export async function POST(req) {
   }
   
   try {
-    const result = await pool.query(
+    const result = await query(
       `INSERT INTO follow_ups (prospect_id, user_id, description, status, follow_up_date)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,

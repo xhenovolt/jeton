@@ -8,7 +8,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, moduleId } = params;
+    const { id, moduleId } = await params;
     
     const result = await query(
       `SELECT * FROM system_modules 
@@ -33,7 +33,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, moduleId } = params;
+    const { id, moduleId } = await params;
     const body = await request.json();
     const { module_name, description, status, module_url, version } = body;
     
@@ -67,7 +67,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, moduleId } = params;
+    const { id, moduleId } = await params;
     
     const result = await query(
       `DELETE FROM system_modules

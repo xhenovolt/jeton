@@ -15,7 +15,7 @@ export async function POST(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const { auth } = perm;
 
     // Call DRAIS to activate the school

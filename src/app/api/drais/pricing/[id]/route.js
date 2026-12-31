@@ -18,7 +18,7 @@ export async function PATCH(request, { params }) {
 
   try {
     const { auth } = perm;
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { price, features, description, is_active } = body;
 
@@ -136,7 +136,7 @@ export async function DELETE(request, { params }) {
 
   try {
     const { auth } = perm;
-    const { id } = params;
+    const { id } = await params;
 
     // Fetch current config
     const result = await query(

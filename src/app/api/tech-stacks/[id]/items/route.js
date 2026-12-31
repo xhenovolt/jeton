@@ -7,7 +7,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
 
     const result = await query(
       `SELECT * FROM tech_stack_items WHERE tech_stack_id = $1 ORDER BY type, name`,
@@ -25,7 +25,7 @@ export async function POST(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id } = params;
+    const { id } = await params;
     const { type, name, version, notes } = await request.json();
 
     if (!type || !name) {

@@ -74,7 +74,9 @@ function initializePool() {
   pool = new Pool({
     connectionString,
     ...POOL_DEFAULTS,
-    ssl: usesSsl ? { rejectUnauthorized: false } : false,
+    // Check the server's certificate. For a database with its own certificate,
+    // put sslmode=no-verify in DATABASE_URL.
+    ssl: usesSsl ? { rejectUnauthorized: true } : false,
   });
 
   // On a fatal pool error (e.g. idle client died because compute paused),

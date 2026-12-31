@@ -7,7 +7,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
 
   try {
-    const { id, credId } = params;
+    const { id, credId } = await params;
 
     const result = await query(
       `DELETE FROM tech_stack_credentials WHERE id = $1 AND tech_stack_id = $2 RETURNING id`,

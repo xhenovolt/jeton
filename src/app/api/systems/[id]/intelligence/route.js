@@ -15,7 +15,7 @@ export async function GET(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id } = params;
+    const { id } = await params;
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
     const tags = searchParams.get('tags');
@@ -96,7 +96,7 @@ export async function POST(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id } = params;
+    const { id } = await params;
     const { title, category, content, summary, tags, version_tag, related_issue_id, related_module_id, parent_intelligence_id, is_public } = await request.json();
 
     // Validation

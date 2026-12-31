@@ -61,7 +61,7 @@ export async function POST(req) {
  * Delete a specific session
  */
 export async function DELETE(req, { params }) {
-  const { sessionId } = params;
+  const { sessionId } = await params;
   
   try {
     const result = await pool.query(

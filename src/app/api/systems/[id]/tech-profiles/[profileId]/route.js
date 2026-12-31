@@ -8,7 +8,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, profileId } = params;
+    const { id, profileId } = await params;
     
     const result = await query(
       `SELECT * FROM system_tech_profiles 
@@ -33,7 +33,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, profileId } = params;
+    const { id, profileId } = await params;
     const body = await request.json();
     const {
       language, framework, framework_version, database, db_version,
@@ -75,7 +75,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id, profileId } = params;
+    const { id, profileId } = await params;
     
     const result = await query(
       `DELETE FROM system_tech_profiles

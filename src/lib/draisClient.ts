@@ -69,9 +69,7 @@ function normalizeSchool(item: any): DRAISSchool {
 /** SCHOOL MANAGEMENT */
 export async function getSchools(): Promise<DRAISResponse<DRAISSchool[]>> {
   try {
-    const r = await platform.listSchools('?limit=100');
-    const items = Array.isArray(r?.data?.items) ? r.data.items : [];
-    return ok(items.map(normalizeSchool));
+    return ok((await platform.listAllSchools()).map(normalizeSchool));
   } catch (e) { return err(e); }
 }
 

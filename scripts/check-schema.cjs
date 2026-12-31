@@ -1,5 +1,5 @@
 const { Pool } = require('pg');
-const p = new Pool({ connectionString: 'postgresql://neondb_owner:npg_HExwNUY6aVP9@ep-small-sound-adgn2dmu-pooler.c-2.us-east-1.aws.neon.tech/jeton?sslmode=require', ssl: { rejectUnauthorized: false } });
+const p = new Pool({ connectionString: process.env.DATABASE_URL });
 
 async function main() {
   const r = await p.query("SELECT column_name FROM information_schema.columns WHERE table_name='roles' ORDER BY ordinal_position");

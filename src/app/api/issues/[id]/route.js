@@ -13,7 +13,7 @@ export async function GET(req, { params }) {
       return Response.json({ success: false, error: 'Unauthorized' }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     
     const result = await query(
       'SELECT * FROM issues WHERE id = $1',
@@ -51,7 +51,7 @@ export async function PATCH(req, { params }) {
       return Response.json({ success: false, error: 'Unauthorized' }, { status: 403 });
     }
 
-    const { id } = params;
+    const { id } = await params;
     const body = await req.json();
     const { status, assigned_to_user_id, resolution_notes } = body;
 
@@ -113,7 +113,7 @@ export async function PATCH(req, { params }) {
  * DELETE /api/issues/[id]
  */
 export async function DELETE(req, { params }) {
-  const { id } = params;
+  const { id } = await params;
   
   try {
     const result = await query(

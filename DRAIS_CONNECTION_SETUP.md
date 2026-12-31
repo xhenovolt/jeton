@@ -2,8 +2,8 @@
 
 ## Your DRAIS Credentials
 ```
-CONTROL_API_KEY: 40d73eb668bab8307e9958c8cfff29a7a34fb9d0933587f6ce0512bb7ad58b23
-CONTROL_API_SECRET: af2cee8c7d9f507808dbb1fedbc74142aa68703f28d365ee2e00f878b79cb02a2ff5845df52ffb486871eebdd3e5d424
+CONTROL_API_KEY: <your DRAIS API key>
+CONTROL_API_SECRET: <your DRAIS API secret>
 ```
 
 ## Step 1: Generate Encryption Key
@@ -55,8 +55,8 @@ psql $DATABASE_URL -c "\dt external_connections external_connection_logs"
    - **Name:** `DRAIS Production` (or custom name)
    - **System Type:** `DRAIS`
    - **Base URL:** `https://drais.example.com` (replace with actual DRAIS URL)
-   - **API Key:** `40d73eb668bab8307e9958c8cfff29a7a34fb9d0933587f6ce0512bb7ad58b23`
-   - **API Secret:** `af2cee8c7d9f507808dbb1fedbc74142aa68703f28d365ee2e00f878b79cb02a2ff5845df52ffb486871eebdd3e5d424`
+   - **API Key:** `<your DRAIS API key>`
+   - **API Secret:** `<your DRAIS API secret>`
    - **Set as Active:** ✓ Check this box
 4. Click **"Test Connection"** to verify credentials
 5. Click **"Create Connection"**
@@ -72,8 +72,8 @@ const key = Buffer.from(process.env.ENCRYPTION_KEY, 'hex');
 const iv = crypto.randomBytes(16);
 const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
 
-const apiKey = '40d73eb668bab8307e9958c8cfff29a7a34fb9d0933587f6ce0512bb7ad58b23';
-const apiSecret = 'af2cee8c7d9f507808dbb1fedbc74142aa68703f28d365ee2e00f878b79cb02a2ff5845df52ffb486871eebdd3e5d424';
+const apiKey = '<your DRAIS API key>';
+const apiSecret = '<your DRAIS API secret>';
 
 // Encrypt both
 const keyEncrypted = iv.toString('hex') + cipher.update(apiKey, 'utf8', 'hex') + cipher.final('hex') + cipher.getAuthTag().toString('hex');

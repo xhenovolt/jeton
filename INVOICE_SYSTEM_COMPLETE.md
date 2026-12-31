@@ -371,7 +371,7 @@ npm install pg zod
 Already configured in `.env.local` (verify):
 
 ```env
-DATABASE_URL='postgresql://neondb_owner:npg_HExwNUY6aVP9@ep-small-sound-adgn2dmu-pooler.c-2.us-east-1.aws.neon.tech/jeton?sslmode=require&channel_binding=require'
+DATABASE_URL='<your database address>'
 ```
 
 ### 4. QR Code Library

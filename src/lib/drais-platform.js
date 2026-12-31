@@ -253,6 +253,19 @@ export function patch(path, body, opts = {}) { return request('PATCH', path, { .
 
 // Schools
 export const listSchools      = (qs = '')          => get(`/schools${qs}`);
+/** Every school, page by page. */
+export async function listAllSchools({ status } = {}) {
+  const all = [];
+  let cursor = null;
+  for (let page = 0; page < 100; page++) {
+    const qs = new URLSearchParams({ limit: '100', ...(status && { status }), ...(cursor && { cursor: String(cursor) }) });
+    const { data } = await listSchools(`?${qs}`);
+    all.push(...(data?.items ?? []));
+    cursor = data?.next_cursor ?? null;
+    if (!cursor) break;
+  }
+  return all;
+}
 export const getSchool        = (externalId)       => get(`/schools/${encodeURIComponent(externalId)}`);
 export const suspendSchool    = (externalId, reason) => post(`/schools/${encodeURIComponent(externalId)}/suspend`, { reason });
 export const reactivateSchool = (externalId)       => post(`/schools/${encodeURIComponent(externalId)}/reactivate`, {});

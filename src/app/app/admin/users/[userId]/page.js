@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useToast } from '@/components/ui/Toast';
 import { confirmDangerous } from '@/lib/confirm';
 
-export default function UserDetailPage({ params }) {
-  const { userId } = params;
+export default function UserDetailPage() {
+  const { userId } = useParams();
   const router = useRouter();
   const [user, setUser] = useState(null);
   const [roles, setRoles] = useState([]);

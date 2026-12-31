@@ -11,7 +11,7 @@ export async function GET(request, { params }) {
   const perm = await requirePermission(request, 'drais.view');
   if (perm instanceof NextResponse) return perm;
   try {
-    const { id } = params;
+    const { id } = await params;
     const r = await getUsage(id);
     return NextResponse.json({ success: true, data: r?.data ?? null });
   } catch (error) {

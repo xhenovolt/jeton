@@ -4,6 +4,7 @@ import { verifyCredentials, updateUserLastLogin } from '@/lib/auth.js';
 import { logAuthEvent, extractRequestMetadata } from '@/lib/audit.js';
 import { createSession, getSecureCookieOptions } from '@/lib/session.js';
 import { query } from '@/lib/db.js';
+import { attemptIsBlocked, clearAttempts, WINDOW_MINUTES } from '@/lib/login-limit.js';
 
 /**
  * Parse user-agent string into { deviceName, browser, os }
@@ -63,6 +64,19 @@ export async function POST(request) {
     const { email, password } = validation.data;
     const requestMetadata = extractRequestMetadata(request);
 
+    const clientIp =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers.get('x-real-ip') ||
+      null;
+
+    if (await attemptIsBlocked(email, clientIp)) {
+      await logAuthEvent({ action: 'LOGIN_LIMITED', email, reason: 'Too many attempts', requestMetadata });
+      return NextResponse.json(
+        { error: `Too many attempts. Wait ${WINDOW_MINUTES} minutes and try again.`, code: 'TOO_MANY_ATTEMPTS' },
+        { status: 429, headers: { 'Retry-After': String(WINDOW_MINUTES * 60) } }
+      );
+    }
+
     // Verify credentials
     const user = await verifyCredentials(email, password);
 
@@ -103,18 +117,16 @@ export async function POST(request) {
       );
     }
 
+    await clearAttempts(email, clientIp);
+
     // Update last login
     await updateUserLastLogin(user.id);
 
     // Collect device metadata for session tracking
     const rawUA = request.headers.get('user-agent') || '';
-    const ipAddress =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      request.headers.get('x-real-ip') ||
-      null;
     const { deviceName, browser, os } = parseUserAgent(rawUA);
     const deviceInfo = {
-      ipAddress,
+      ipAddress: clientIp,
       userAgent: rawUA || null,
       deviceName,
       browser,

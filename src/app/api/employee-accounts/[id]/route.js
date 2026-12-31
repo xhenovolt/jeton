@@ -8,7 +8,7 @@ export async function GET(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id } = params;
+    const { id } = await params;
     
     const result = await query(
       `SELECT ea.*, s.name as staff_name, a.name as account_name
@@ -36,7 +36,7 @@ export async function PATCH(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
     const { balance, status, notes } = body;
     
@@ -68,7 +68,7 @@ export async function DELETE(request, { params }) {
   if (perm instanceof NextResponse) return perm;
   
   try {
-    const { id } = params;
+    const { id } = await params;
     
     const result = await query(
       `DELETE FROM employee_accounts

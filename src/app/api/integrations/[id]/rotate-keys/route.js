@@ -18,7 +18,7 @@ export async function POST(request, { params }) {
 
   try {
     const { auth } = perm;
-    const { id } = params;
+    const { id } = await params;
     const body = await request.json();
 
     const {

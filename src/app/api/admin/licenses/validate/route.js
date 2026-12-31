@@ -1,16 +1,20 @@
-import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/permissions.js';
+import { query } from '@/lib/db.js';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 /**
  * POST /api/admin/licenses/validate
  * Validate license chain: Deal → Client → System → Plan → License
  */
 export async function POST(req) {
-  const { deal_id, client_id, system_id, plan_id } = await req.json();
+  const perm = await requirePermission(req, 'licenses.manage');
+  if (perm instanceof NextResponse) return perm;
+
+  return validateChain(await req.json());
+}
+
+async function validateChain({ deal_id, client_id, system_id, plan_id }) {
   
   if (!deal_id || !client_id || !system_id || !plan_id) {
     return NextResponse.json(
@@ -23,7 +27,7 @@ export async function POST(req) {
     const errors = [];
     
     // 1. Verify deal exists and belongs to client
-    const dealCheck = await pool.query(
+    const dealCheck = await query(
       'SELECT id FROM deals WHERE id = $1 AND client_id = $2',
       [deal_id, client_id]
     );
@@ -33,7 +37,7 @@ export async function POST(req) {
     }
     
     // 2. Verify client exists
-    const clientCheck = await pool.query(
+    const clientCheck = await query(
       'SELECT id FROM clients WHERE id = $1',
       [client_id]
     );
@@ -43,7 +47,7 @@ export async function POST(req) {
     }
     
     // 3. Verify system exists
-    const systemCheck = await pool.query(
+    const systemCheck = await query(
       'SELECT id FROM systems WHERE id = $1',
       [system_id]
     );
@@ -53,7 +57,7 @@ export async function POST(req) {
     }
     
     // 4. Verify plan exists and belongs to system
-    const planCheck = await pool.query(
+    const planCheck = await query(
       'SELECT id FROM pricing_plans WHERE id = $1 AND system = $2',
       [plan_id, systemCheck.rows[0]?.id || system_id]
     );
@@ -74,7 +78,7 @@ export async function POST(req) {
     }
     
     // 5. Check for existing valid license
-    const licenseCheck = await pool.query(
+    const licenseCheck = await query(
       `SELECT * FROM licenses 
        WHERE deal_id = $1 AND client_id = $2 AND system_id = $3 AND plan_id = $4
        AND status IN ('active', 'pending')`,
@@ -110,14 +114,14 @@ export async function POST(req) {
  * Issue a license after validation
  */
 export async function PUT(req) {
+  const perm = await requirePermission(req, 'licenses.manage');
+  if (perm instanceof NextResponse) return perm;
+
   const { deal_id, client_id, system_id, plan_id } = await req.json();
   
   try {
     // First validate
-    const validation = await fetch(new URL(req.url).origin + '/api/admin/licenses/validate', {
-      method: 'POST',
-      body: JSON.stringify({ deal_id, client_id, system_id, plan_id })
-    });
+    const validation = await validateChain({ deal_id, client_id, system_id, plan_id });
     
     const validationResult = await validation.json();
     
@@ -134,7 +138,7 @@ export async function PUT(req) {
     }
     
     // Issue new license
-    const result = await pool.query(
+    const result = await query(
       `INSERT INTO licenses (deal_id, client_id, system_id, plan_id, status, validation_status, validated_at, auto_issued)
        VALUES ($1, $2, $3, $4, 'active', 'valid', CURRENT_TIMESTAMP, true)
        RETURNING *`,
@@ -142,7 +146,7 @@ export async function PUT(req) {
     );
     
     // Log
-    await pool.query(
+    await query(
       `INSERT INTO system_logs (level, module, action, message, details)
        VALUES ('info', 'licenses', 'license_issued', $1, $2)`,
       [
