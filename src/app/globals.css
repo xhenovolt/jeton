@@ -331,3 +331,18 @@ body {
     scrollbar-width: none;
   }
 }
+
+/* Greetings on the login page */
+.login-decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.login-decor i { position: absolute; top: -1.5rem; width: 0.5rem; height: 0.8rem; border-radius: 2px; opacity: 0.75; animation: login-drift 13s linear infinite; }
+.login-decor[data-decor='snow'] i, .login-decor[data-decor='lights'] i { width: 0.55rem; height: 0.55rem; border-radius: 999px; }
+.login-decor[data-decor='lights'] i { box-shadow: 0 0 12px 3px rgb(250 204 21 / 0.45); }
+@keyframes login-drift { from { transform: translate3d(0, 0, 0) rotate(0); } 50% { transform: translate3d(1.5rem, 55vh, 0) rotate(200deg); } to { transform: translate3d(-0.5rem, 112vh, 0) rotate(400deg); } }
+@media (prefers-reduced-motion: reduce) { .login-decor { display: none; } }
+
+/* Styles chosen under Settings, Appearance. Colours and corners come as variables; only shadows need rules. */
+[data-shadow='soft'] .bg-card.border { box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.14); }
+[data-shadow='line'] .bg-card.border { box-shadow: 0 1px 0 rgb(0 0 0 / 0.05); }
+[data-shadow='none'] .bg-card { box-shadow: none; }
+[data-style]:not([data-style='classic']) :is(.rounded-2xl, .rounded-xl):not(.rounded-full) { border-radius: calc(var(--radius) + 4px); }
+[data-style='sharp'] :is(.rounded-2xl, .rounded-xl, .rounded-lg, .rounded-md):not(.rounded-full) { border-radius: 0; }

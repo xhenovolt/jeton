@@ -218,7 +218,7 @@ export default function Sidebar() {
                     onMouseEnter={e => { if (!isItemActive) { e.currentTarget.style.background = 'var(--sidebar-hover)'; e.currentTarget.style.color = 'var(--sidebar-text)'; }}}
                     onMouseLeave={e => { if (!isItemActive) { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--sidebar-muted)'; }}}
                   >
-                    <Icon size={20} style={isItemActive ? { color: 'var(--theme-primary)' } : {}} />
+                    <Icon size={20} style={isItemActive ? { color: 'var(--sidebar-icon-act, var(--theme-primary))' } : {}} />
                     {!isCollapsed && (
                       <motion.span
                         initial={{ opacity: 0 }}
@@ -257,7 +257,7 @@ export default function Sidebar() {
                       onMouseEnter={e => { e.currentTarget.style.background = 'var(--sidebar-hover)'; e.currentTarget.style.color = 'var(--sidebar-text)'; }}
                       onMouseLeave={e => { e.currentTarget.style.background = isParentItemActive ? 'var(--sidebar-hover)' : ''; e.currentTarget.style.color = isParentItemActive ? 'var(--sidebar-text)' : 'var(--sidebar-muted)'; }}
                     >
-                      <Icon size={20} style={isParentItemActive ? { color: 'var(--theme-primary)' } : {}} />
+                      <Icon size={20} style={isParentItemActive ? { color: 'var(--sidebar-icon-act, var(--theme-primary))' } : {}} />
                       {!isCollapsed && (
                         <>
                           <motion.span
@@ -298,7 +298,7 @@ export default function Sidebar() {
                               href={subitem.href}
                               className="relative block px-3 py-2 text-sm rounded-lg transition-all duration-200"
                               style={isActive(subitem.href)
-                                ? { color: 'var(--theme-primary)', fontWeight: '500', background: 'var(--sidebar-hover)' }
+                                ? { color: 'var(--sidebar-icon-act, var(--theme-primary))', fontWeight: '500', background: 'var(--sidebar-hover)' }
                                 : { color: 'var(--sidebar-muted)' }}
                               onMouseEnter={e => { if (!isActive(subitem.href)) { e.currentTarget.style.color = 'var(--sidebar-text)'; e.currentTarget.style.background = 'var(--sidebar-hover)'; }}}
                               onMouseLeave={e => { if (!isActive(subitem.href)) { e.currentTarget.style.color = 'var(--sidebar-muted)'; e.currentTarget.style.background = ''; }}}

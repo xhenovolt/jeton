@@ -1,160 +1,95 @@
 'use client';
 
-import { useTheme, ACCENT_PALETTES, GRADIENT_PRESETS } from '@/components/providers/ThemeProvider';
-import { Monitor, Sun, Moon, Check } from 'lucide-react';
+/** Settings, Appearance: how Jeton looks for this person on this device, and, for an administrator, for everyone. */
+import { useState } from 'react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Panel, Pill, sendJson } from '@/components/drais-control/kit';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { GRADIENT_PRESETS, useTheme } from '@/components/providers/ThemeProvider';
+import { cleanLook, COLOURS, lookVars, sideColours, STYLES } from '@/lib/look/looks';
+
+const GROUPS = [...new Set(COLOURS.map((c) => c.group))];
+const chosen = 'ring-2 ring-[var(--theme-primary)] ring-offset-2 ring-offset-card';
+
+/** A tiny Jeton page in a style, drawn with that style's own colours. */
+function Sample({ look, dark }) {
+  const v = lookVars(look, dark); const of = (k, or) => (v[k] ? `rgb(${v[k]})` : or); const side = sideColours(look, dark);
+  const line = of('--border', dark ? '#333333' : '#e5e5e5'); const radius = `calc(${v['--radius'] ?? '0.625rem'} * 0.6)`; const main = v['--primary'] ? `rgb(${v['--primary']})` : '#3b82f6'; const ink = of('--foreground', dark ? '#fafafa' : '#0a0a0a');
+  const card = { background: of('--card', dark ? '#171717' : '#ffffff'), border: `1px solid ${line}`, borderRadius: radius };
+  return (
+    <span aria-hidden className="flex h-24 w-full overflow-hidden" style={{ background: of('--background', dark ? '#0a0a0a' : '#ffffff') }}>
+      <span className="flex w-1/4 flex-col gap-1.5 p-2" style={{ background: side?.bg ?? (dark ? '#0f172a' : '#ffffff'), borderRight: `1px solid ${side?.border ?? line}` }}>{[0, 1, 2, 3].map((i) => <i key={i} className="h-1.5 rounded-full" style={{ background: side ? side.muted : i ? line : main, opacity: i && side ? 0.5 : 1 }} />)}</span>
+      <span className="flex flex-1 flex-col gap-2 p-2">
+        <span className="flex gap-2">{[0, 1].map((i) => <span key={i} className="flex h-9 flex-1 flex-col justify-center gap-1 px-2" style={card}><i className="h-1 w-1/2 rounded-full" style={{ background: ink, opacity: 0.4 }} /><i className="h-1.5 w-3/4 rounded-full" style={{ background: ink }} /></span>)}</span>
+        <span className="flex flex-1 items-center justify-end px-2" style={card}><i className="h-3.5 w-10" style={{ background: main, borderRadius: radius }} /></span>
+      </span>
+    </span>
+  );
+}
 
 export default function AppearancePage() {
-  const {
-    colorMode, setColorMode,
-    accent, setAccent,
-    customAccent, setCustomAccent,
-    gradient, setGradient,
-    glassMode, setGlassMode,
-    isDark,
-  } = useTheme();
-
+  const t = useTheme(); const { hasPermission } = usePermissions(); const [note, setNote] = useState(null); const [busy, setBusy] = useState(false);
+  const look = { colour: t.accent, custom: t.customAccent?.primary, style: t.style };
+  const forAll = async (value, done) => {
+    setBusy(true); setNote(null);
+    const r = await sendJson('/api/settings/appearance', { look: value }, 'PUT').then((a) => { t.setCompanyLook(a.look); return { text: done }; }).catch((e) => ({ bad: true, text: e.message }));
+    setNote(r); setBusy(false);
+  };
   return (
-    <div className="max-w-2xl mx-auto py-10 px-6 space-y-10">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Appearance</h1>
-        <p className="text-sm text-muted-foreground mt-1">Customize colors, gradients and visual effects.</p>
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="mr-auto"><h1 className="text-2xl font-bold text-foreground">Appearance</h1><p className="mt-1 text-sm text-muted-foreground">How Jeton looks for you on this device. Changes show at once.</p></div>
+        <Pill value={t.own ? 'own' : 'company'} tone="plain" label={t.own ? 'Your own look' : 'Following the company look'} />
+        {t.own && <Button variant="outline" onClick={t.resetAll}>Use the company look</Button>}
       </div>
 
-      {/* ── Color Mode ── */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Color Mode</h2>
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { mode: 'system', icon: Monitor, label: 'System' },
-            { mode: 'light',  icon: Sun,     label: 'Light'  },
-            { mode: 'dark',   icon: Moon,    label: 'Dark'   },
-          ].map(({ mode, icon: Icon, label }) => (
-            <button
-              key={mode}
-              onClick={() => setColorMode(mode)}
-              className={`flex flex-col items-center gap-2 p-4 rounded-xl border transition-all ${
-                colorMode === mode
-                  ? 'border-[var(--theme-primary)] bg-[var(--theme-primary)]/10 text-white'
-                  : 'border-white/[0.08] bg-white/[0.03] text-muted-foreground hover:border-white/[0.15] hover:text-white'
-              }`}
-            >
-              <Icon size={22} />
-              <span className="text-sm font-medium">{label}</span>
-              {colorMode === mode && <Check size={14} className="text-[var(--theme-primary)]" />}
-            </button>
-          ))}
-        </div>
-      </section>
+      <Panel title="Light or dark">
+        <div className="grid grid-cols-3 gap-3">{[['system', Monitor, 'Like the device'], ['light', Sun, 'Light'], ['dark', Moon, 'Dark']].map(([mode, Icon, label]) => (
+          <button key={mode} type="button" aria-pressed={t.colorMode === mode} onClick={() => t.setColorMode(mode)} className={`flex flex-col items-center gap-2 rounded-xl border border-border p-3 text-sm font-medium text-foreground hover:bg-muted ${t.colorMode === mode ? chosen : ''}`}><Icon size={20} />{label}</button>))}</div>
+      </Panel>
 
-      {/* ── Accent Palette ── */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Accent Color</h2>
-        <div className="grid grid-cols-4 sm:grid-cols-8 gap-3">
-          {Object.entries(ACCENT_PALETTES).map(([key, pal]) => (
-            <button
-              key={key}
-              onClick={() => setAccent(key)}
-              title={pal.name}
-              className={`group relative h-10 w-full rounded-xl border-2 transition-all ${
-                accent === key && !customAccent
-                  ? 'border-white scale-110'
-                  : 'border-transparent hover:border-white/40'
-              }`}
-              style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent})` }}
-            >
-              {accent === key && !customAccent && (
-                <Check size={14} className="absolute inset-0 m-auto text-white drop-shadow" />
-              )}
-            </button>
-          ))}
-        </div>
+      <Panel title="Style" note="Corners, shadows, the page behind the cards and the side menu.">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{STYLES.map((s) => (
+          <button key={s.id} type="button" aria-pressed={t.style === s.id} onClick={() => t.setStyle(s.id)} className={`overflow-hidden rounded-xl border border-border text-left hover:bg-muted ${t.style === s.id ? chosen : ''}`}>
+            <Sample look={{ ...look, style: s.id }} dark={t.isDark} />
+            <span className="block border-t border-border p-3"><span className="flex items-center justify-between text-sm font-semibold text-foreground">{s.name}{t.style === s.id && <Check size={16} />}</span><span className="text-xs text-muted-foreground">{s.note}</span></span>
+          </button>))}</div>
+      </Panel>
 
-        {/* Custom color picker */}
-        <div className="flex items-center gap-3 mt-2">
-          <label className="text-sm text-muted-foreground">Custom primary:</label>
-          <input
-            type="color"
-            defaultValue={customAccent?.primary ?? '#3b82f6'}
-            onChange={(e) => setCustomAccent({
-              primary: e.target.value,
-              accent:  e.target.value,
-              sidebar: isDark ? '#0f172a' : '#ffffff',
-              navbar:  isDark ? '#0f172a' : '#ffffff',
-            })}
-            className="h-8 w-16 cursor-pointer rounded-lg border border-white/10 bg-transparent"
-          />
-          {customAccent && (
-            <button
-              onClick={() => setCustomAccent(null)}
-              className="text-xs text-muted-foreground hover:text-white transition-colors"
-            >
-              Clear
-            </button>
-          )}
+      <Panel title="Colour" note="Buttons, links and the menu. Text stays readable with every colour: a pale one is made a little deeper where white text sits on it.">
+        <div className="space-y-4">{GROUPS.map((g) => (
+          <div key={g}><h3 className="mb-2 text-xs font-semibold text-muted-foreground">{g}</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{COLOURS.filter((c) => c.group === g).map((c) => {
+              const on = !t.customAccent && t.accent === c.id;
+              return (
+                <button key={c.id} type="button" aria-pressed={on} onClick={() => t.setAccent(c.id)} className={`flex items-center gap-2.5 rounded-lg border border-border p-2 text-left text-sm text-foreground hover:bg-muted ${on ? chosen : ''}`}>
+                  <span aria-hidden className="h-7 w-7 shrink-0 rounded-full" style={{ background: `linear-gradient(135deg, ${c.primary} 50%, ${c.accent} 50%)` }} />{c.name}</button>);
+            })}</div></div>))}
+          <label className="flex flex-wrap items-center gap-3 text-sm text-foreground">Your own colour
+            <input type="color" value={t.customAccent?.primary ?? '#23705f'} onChange={(e) => t.setCustomAccent({ primary: e.target.value, accent: e.target.value })} className="h-9 w-16 cursor-pointer rounded-lg border border-border bg-transparent" />
+            {t.customAccent && <Button type="button" size="sm" variant="ghost" onClick={() => t.setCustomAccent(null)}>Remove</Button>}</label>
         </div>
-      </section>
+      </Panel>
 
-      {/* ── Background Gradient ── */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Background Gradient</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {Object.entries(GRADIENT_PRESETS).map(([key, grad]) => (
-            <button
-              key={key}
-              onClick={() => setGradient(key)}
-              className={`relative h-20 rounded-xl border-2 overflow-hidden transition-all ${
-                gradient === key
-                  ? 'border-[var(--theme-primary)]'
-                  : 'border-transparent hover:border-white/20'
-              }`}
-              style={{
-                background: isDark
-                  ? (grad.dark !== 'none' ? grad.dark : '#0a0a0a')
-                  : (grad.light !== 'none' ? grad.light : '#f8fafc'),
-              }}
-            >
-              <span className="absolute bottom-2 left-2 text-xs font-medium text-white/80 drop-shadow">
-                {grad.name}
-              </span>
-              {gradient === key && (
-                <Check size={16} className="absolute top-2 right-2 text-white drop-shadow" />
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
+      <Panel title="Background">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{Object.entries(GRADIENT_PRESETS).map(([key, g]) => {
+          const bg = t.isDark ? g.dark : g.light;
+          return (
+            <button key={key} type="button" aria-pressed={t.gradient === key} onClick={() => t.setGradient(key)} className={`overflow-hidden rounded-xl border border-border text-left ${t.gradient === key ? chosen : ''}`}>
+              <span aria-hidden className="block h-12 bg-background" style={bg !== 'none' ? { background: bg } : undefined} /><span className="block border-t border-border p-2 text-xs text-foreground">{g.name}</span></button>);
+        })}</div>
+        <label className="mt-4 flex items-center gap-3 text-sm text-foreground"><input type="checkbox" className="h-4 w-4" checked={t.glassMode} onChange={(e) => t.setGlassMode(e.target.checked)} />Frosted glass on some cards</label>
+      </Panel>
 
-      {/* ── Glassmorphism ── */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Glassmorphism</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Blur + frosted-glass effect on cards and panels.</p>
+      {hasPermission('settings.manage') && (
+        <Panel title="For everyone" note="People who never chose their own look get this one. Nobody's own choice is changed.">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button disabled={busy} onClick={() => forAll(cleanLook(t), 'Saved. Others see it the next time they open Jeton.')}>Make my look the company look</Button>
+            <Button disabled={busy} variant="outline" onClick={() => forAll(null, 'Jeton is back to its normal look for everyone without their own.')}>Back to the normal look</Button>
+            {note && <p role={note.bad ? 'alert' : 'status'} className={`text-sm ${note.bad ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>{note.text}</p>}
           </div>
-          <button
-            onClick={() => setGlassMode(!glassMode)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              glassMode ? 'bg-[var(--theme-primary)]' : 'bg-gray-700'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-card shadow transition-transform ${
-                glassMode ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </button>
-        </div>
-
-        <div
-          className={`p-4 rounded-xl border transition-all ${glassMode
-            ? 'glass-card border-white/10'
-            : 'border-white/[0.06] bg-white/[0.03]'}`}
-        >
-          <p className="text-sm text-muted-foreground">
-            {glassMode ? '✓ Glass effects are active.' : 'Glass effects are off — solid surfaces.'}
-          </p>
-        </div>
-      </section>
+        </Panel>)}
     </div>
   );
 }

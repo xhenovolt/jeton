@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { Plus, Search, RefreshCw, XCircle, Eye, Calendar, CreditCard, Building2 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import Link from 'next/link';
+import DraisSubscriptions from '@/components/drais-control/Subscriptions';
+import { usePermissions } from '@/components/providers/PermissionProvider';
 
 const fmtCurrency = (amount, currency = 'UGX') =>
   `${currency} ${parseFloat(amount || 0).toLocaleString()}`;
@@ -116,7 +118,22 @@ function NewSubscriptionModal({ onClose, onCreated }) {
   );
 }
 
+/** DRAIS subscriptions live in DRAIS; the other systems' subscriptions live here. */
 export default function SubscriptionsPage() {
+  const { user, hasPermission, loading } = usePermissions(); const seesDrais = !!user?.is_superadmin || user?.role === 'superadmin' || hasPermission('drais.view');
+  const [tab, setTab] = useState('drais');
+  if (loading && !user) return null;
+  if (!seesDrais) return <OwnSubscriptions />;
+  return (
+    <div>
+      <div role="tablist" aria-label="Subscriptions" className="mx-auto flex max-w-7xl gap-1 border-b border-border px-6 pt-6">{[['drais', 'DRAIS schools'], ['own', 'Kept in Jeton']].map(([id, label]) => (
+        <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={`border-b-2 px-4 py-2.5 text-sm font-medium ${tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</button>))}</div>
+      {tab === 'drais' ? <div className="mx-auto max-w-7xl space-y-4 p-6"><h1 className="text-2xl font-bold text-foreground">DRAIS subscriptions</h1><DraisSubscriptions /></div> : <OwnSubscriptions />}
+    </div>
+  );
+}
+
+function OwnSubscriptions() {
   const [subs, setSubs]           = useState([]);
   const [loading, setLoading]     = useState(true);
   const [search, setSearch]       = useState('');

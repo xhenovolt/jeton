@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
+import { connectionInfo } from '@/lib/drais-control.js';
 
 // GET /api/subscriptions — list subscriptions
 export async function GET(request) {
@@ -87,6 +88,11 @@ export async function POST(request) {
     }
 
     const cycle = cycleRes.rows[0];
+    // DRAIS keeps its own subscriptions. A second one only in Jeton would say a school is paid while DRAIS
+    // locks it out, so once the two are connected these are made in DRAIS, from the DRAIS schools tab.
+    if (String(cycle.system).toLowerCase() === 'drais' && (await connectionInfo().catch(() => null))?.publicKey) {
+      return NextResponse.json({ success: false, error: 'DRAIS subscriptions are made in DRAIS itself. Open the "DRAIS schools" tab on this page and press New DRAIS subscription.' }, { status: 409 });
+    }
     const resolvedStart = start_date || new Date().toISOString().split('T')[0];
     const endDate = new Date(resolvedStart);
     endDate.setDate(endDate.getDate() + cycle.duration_days);

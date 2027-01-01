@@ -12,6 +12,21 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.5.0 — 2027-01-01 — DRAIS subscriptions made in DRAIS, new looks, holiday greetings on the login
+
+### Added
+- Subscriptions opens on **DRAIS schools**: the list comes straight from DRAIS. When DRAIS cannot be reached, the last list you were shown appears with its date, and nothing can be changed until DRAIS answers.
+- **New DRAIS subscription** makes the plan, its invoice and, when the money is already here, its payment in DRAIS itself. Needs DRAIS 2.54.27 or later, a connection that may make changes, and the DRAIS rights for schools and billing.
+- Settings, Appearance: 37 colours or your own, and nine styles (corners, shadows, page colour, side menu). An administrator can make a look the company look. People who chose their own keep it.
+- Settings, Login Page: layout, colours, words, and greetings for New Year, Christmas, Easter, the two Eids, Independence Day and other Ugandan days, each of which can be switched off. Your own messages for your own days, and a preview of any day.
+
+### Changed
+- Once Jeton is connected to DRAIS, a DRAIS subscription can no longer be added only in Jeton, because DRAIS would never know about it. The old ones stay under "Kept in Jeton".
+- A chosen colour now reaches buttons and links on every screen. Before, it changed little more than the menu.
+
+### Fixed
+- Headings on the Appearance page could not be read in light mode.
+
 ## 1.4.0 — 2027-01-01 — proper double-entry books under Finance: income statement, balance sheet, trial balance, journal, months that can be closed, income spread over the months it pays for; dashboard income no longer counts transfers; payments, expenses and transfers are saved whole or not at all
 
 ## 1.3.1 — 2027-01-01 — splash and full menu straight after signing in, no refresh needed; one official icon everywhere; changing money records needs a permission; the phone menu shows the person who is really signed in

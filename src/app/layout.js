@@ -61,11 +61,15 @@ export const viewport = {
   ],
 };
 
+/** Puts on the look of the last visit before the first paint, so a dark or coloured Jeton never flashes white. */
+const LOOK_FIRST = `try{var l=JSON.parse(localStorage.getItem('jeton-look-now')),h=document.documentElement;if(l&&(l.mode!=='system'||l.dark===matchMedia('(prefers-color-scheme: dark)').matches)){h.setAttribute('style',l.style);h.dataset.style=l.data[0];h.dataset.shadow=l.data[1];if(l.dark)h.classList.add('dark')}}catch(e){}`;
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
+        <script dangerouslySetInnerHTML={{ __html: LOOK_FIRST }} />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

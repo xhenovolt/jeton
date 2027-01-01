@@ -6,19 +6,16 @@
  *          background gradients, glassmorphism, typography
  */
 
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { COLOURS, STYLES, lookVars, mix, readableOn, sideColours, styleOf } from '@/lib/look/looks';
 
 // ─── Accent Palettes ──────────────────────────────────────────────────────────
-export const ACCENT_PALETTES = {
-  blue:    { name: 'Blue',    primary: '#3b82f6', accent: '#6366f1', sidebar: '#0f172a', navbar: '#0f172a' },
-  purple:  { name: 'Purple',  primary: '#8b5cf6', accent: '#a78bfa', sidebar: '#0c0a1d', navbar: '#0c0a1d' },
-  emerald: { name: 'Emerald', primary: '#10b981', accent: '#34d399', sidebar: '#022c22', navbar: '#022c22' },
-  red:     { name: 'Red',     primary: '#ef4444', accent: '#f97316', sidebar: '#1c0a0a', navbar: '#1c0a0a' },
-  orange:  { name: 'Orange',  primary: '#f97316', accent: '#fb923c', sidebar: '#1c0e00', navbar: '#1c0e00' },
-  teal:    { name: 'Teal',    primary: '#14b8a6', accent: '#2dd4bf', sidebar: '#00201e', navbar: '#00201e' },
-  pink:    { name: 'Pink',    primary: '#ec4899', accent: '#f472b6', sidebar: '#1a0010', navbar: '#1a0010' },
-  gray:    { name: 'Gray',    primary: '#6b7280', accent: '#9ca3af', sidebar: '#111827', navbar: '#111827' },
-};
+// Each colour also gives the dark menu a background with a trace of itself.
+export const ACCENT_PALETTES = Object.fromEntries(COLOURS.map((c) => {
+  const dark = c.id === 'blue' ? '#0f172a' : mix('#0b0f17', c.primary, 0.14);
+  return [c.id, { ...c, sidebar: dark, navbar: dark }];
+}));
 
 // ─── Background Gradient Presets ─────────────────────────────────────────────
 export const GRADIENT_PRESETS = {
@@ -76,6 +73,7 @@ const DEFAULTS = {
   colorMode:    'system',
   accent:       'blue',
   customAccent: null,
+  style:        'classic',
   gradient:     'none',
   glassMode:    false,
   fontFamily:   'geist',
@@ -85,12 +83,13 @@ const DEFAULTS = {
 };
 
 // ─── Persistence ──────────────────────────────────────────────────────────────
-function loadPrefs() {
-  if (typeof window === 'undefined') return DEFAULTS;
+/** This person's own choices on this device, or null when they never made any. */
+function loadOwn() {
   try {
-    const raw = localStorage.getItem('jeton-theme-v2');
-    return raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS;
-  } catch { return DEFAULTS; }
+    const own = JSON.parse(localStorage.getItem('jeton-theme-v2') || 'null');
+    // Two old colours had names that now belong to a deeper shade.
+    return own ? { ...own, accent: own.accent === 'emerald' && !own.style ? 'emerald_bright' : own.accent } : null;
+  } catch { return null; }
 }
 
 function savePrefs(prefs) {
@@ -118,18 +117,37 @@ function loadGoogleFont(spec) {
 // ─── Context ──────────────────────────────────────────────────────────────────
 const ThemeContext = createContext(null);
 
+/** The look chosen for everyone, as this device last heard it. Somebody's own choices come before it. */
+function loadCompany() {
+  try { return JSON.parse(localStorage.getItem('jeton-company-look') || 'null'); } catch { return null; }
+}
+
 export function ThemeProvider({ children }) {
+  const base = useRef(DEFAULTS);
   const [prefs, setPrefsRaw] = useState(DEFAULTS);
+  const inApp = (usePathname() ?? '').startsWith('/app');
+  const [own, setOwn] = useState(false);
+  const applied = useRef(null);
   const [systemDark, setSystemDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   // Initial hydration
   useEffect(() => {
-    const saved = loadPrefs();
-    setPrefsRaw(saved);
+    const saved = loadOwn(); base.current = { ...DEFAULTS, ...loadCompany() };
+    if (saved) { setPrefsRaw({ ...DEFAULTS, ...saved }); setOwn(true); } else setPrefsRaw(base.current);
     setSystemDark(getSystemDark());
     setMounted(true);
   }, []);
+
+  const setCompanyLook = useCallback((look) => {
+    try { localStorage.setItem('jeton-company-look', JSON.stringify(look)); } catch {}
+    base.current = { ...DEFAULTS, ...look };
+    if (!loadOwn()) setPrefsRaw(base.current);
+  }, []);
+  useEffect(() => {
+    if (!inApp) return;
+    fetch('/api/settings/appearance').then((r) => (r.ok ? r.json() : null)).then((a) => { if (a) setCompanyLook(a.look); }).catch(() => {});
+  }, [inApp, setCompanyLook]);
 
   // Track system preference changes
   useEffect(() => {
@@ -147,13 +165,23 @@ export function ThemeProvider({ children }) {
     if (!mounted) return;
     const html = document.documentElement;
 
+    if (!applied.current) html.removeAttribute('style'); // what the last visit left behind
+
     // ── 1. Dark mode class ──
     isDark ? html.classList.add('dark') : html.classList.remove('dark');
 
     // ── 2. Accent colors ──
-    const pal = prefs.customAccent || ACCENT_PALETTES[prefs.accent] || ACCENT_PALETTES.blue;
+    const pal = (prefs.customAccent && { ...prefs.customAccent, sidebar: mix('#0b0f17', prefs.customAccent.primary, 0.14), navbar: mix('#0b0f17', prefs.customAccent.primary, 0.14) }) || ACCENT_PALETTES[prefs.accent] || ACCENT_PALETTES.blue;
     html.style.setProperty('--theme-primary', pal.primary);
     html.style.setProperty('--theme-accent',  pal.accent);
+
+    // Colour and style on every screen: buttons, links, cards, corners.
+    const look = { colour: prefs.accent, custom: prefs.customAccent?.primary, style: prefs.style };
+    const vars = lookVars(look, isDark); const side = sideColours(look, isDark);
+    (applied.current ?? []).filter((k) => !(k in vars)).forEach((k) => html.style.removeProperty(k));
+    Object.entries(vars).forEach(([k, v]) => html.style.setProperty(k, v));
+    applied.current = Object.keys(vars);
+    html.dataset.style = prefs.style ?? 'classic'; html.dataset.shadow = styleOf(prefs.style).shadow ?? '';
 
     // Sidebar & navbar background adapt to color mode
     const sidebarBg = isDark ? pal.sidebar : '#ffffff';
@@ -168,7 +196,10 @@ export function ThemeProvider({ children }) {
     html.style.setProperty('--sidebar-active',     isDark ? 'rgba(255,255,255,0.10)'    : 'rgba(0,0,0,0.08)');
     html.style.setProperty('--sidebar-active-txt', isDark ? '#ffffff'                   : '#111827');
     html.style.setProperty('--sidebar-border',     isDark ? 'rgba(255,255,255,0.06)'    : 'rgba(0,0,0,0.08)');
-    html.style.setProperty('--sidebar-icon-act',   isDark ? pal.primary                  : pal.primary);
+    html.style.setProperty('--sidebar-icon-act',   pal.id === 'blue' ? pal.primary : readableOn(pal.primary, sidebarBg));
+    if (side) {
+      for (const [k, v] of Object.entries({ '--theme-sidebar': side.bg, '--sidebar-text': side.text, '--sidebar-muted': side.muted, '--sidebar-hover': side.hover, '--sidebar-active': side.active, '--sidebar-active-txt': side.activeText, '--sidebar-border': side.border, '--sidebar-icon-act': side.icon })) html.style.setProperty(k, v);
+    }
     html.style.setProperty('--navbar-text',        isDark ? '#ffffff'                   : '#111827');
     html.style.setProperty('--navbar-muted',       isDark ? '#94a3b8'                   : '#6b7280');
     html.style.setProperty('--navbar-border',      isDark ? 'rgba(255,255,255,0.06)'    : 'rgba(0,0,0,0.08)');
@@ -204,6 +235,9 @@ export function ThemeProvider({ children }) {
     document.body.style.fontWeight  = prefs.fontWeight;
     document.body.style.lineHeight  = prefs.lineHeight;
 
+    // Kept for the next page load, which puts these on before anything is painted (see the root layout).
+    try { localStorage.setItem('jeton-look-now', JSON.stringify({ dark: isDark, mode: prefs.colorMode, style: html.getAttribute('style') || '', data: [html.dataset.style, html.dataset.shadow] })); } catch {}
+
   }, [prefs, isDark, mounted]);
 
   const updatePrefs = useCallback((patch) => {
@@ -212,11 +246,13 @@ export function ThemeProvider({ children }) {
       savePrefs(next);
       return next;
     });
+    setOwn(true);
   }, []);
 
   const ctx = {
     ...prefs, isDark, systemDark, mounted,
     setColorMode:    (v) => updatePrefs({ colorMode: v }),
+    setStyle:        (v) => updatePrefs({ style: v }),
     setAccent:       (v) => updatePrefs({ accent: v, customAccent: null }),
     setCustomAccent: (v) => updatePrefs({ customAccent: v }),
     setGradient:     (v) => updatePrefs({ gradient: v }),
@@ -225,7 +261,10 @@ export function ThemeProvider({ children }) {
     setFontSize:     (v) => updatePrefs({ fontSize: v }),
     setFontWeight:   (v) => updatePrefs({ fontWeight: v }),
     setLineHeight:   (v) => updatePrefs({ lineHeight: v }),
-    resetAll: () => { savePrefs(DEFAULTS); setPrefsRaw(DEFAULTS); },
+    own, // false: following the company look
+    resetAll: () => { try { localStorage.removeItem('jeton-theme-v2'); } catch {} setPrefsRaw(base.current); setOwn(false); },
+    setCompanyLook,
+    STYLES,
     ACCENT_PALETTES, GRADIENT_PRESETS, FONT_FAMILIES, FONT_SIZES,
   };
 

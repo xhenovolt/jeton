@@ -51,6 +51,7 @@ export default function SettingsPage() {
           { href: '/app/settings/financial', icon: DollarSign, label: 'Financial', desc: 'Currency & formatting' },
           { href: '/app/settings/deals', icon: Briefcase, label: 'Deals', desc: 'Deletion policy for deals with payments' },
           { href: '/app/settings/appearance', icon: Palette, label: 'Appearance', desc: 'Theme & colors' },
+          { href: '/app/settings/login', icon: Palette, label: 'Login Page', desc: 'Design and holiday greetings' },
           { href: '/app/settings/communication', icon: MessageSquare, label: 'Communication', desc: 'Calls, chat & file sharing' },
           { href: '/app/settings/security', icon: ShieldCheck, label: 'Security', desc: 'Biometric login & passkeys' },
         ].map(item => (
