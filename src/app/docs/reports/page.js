@@ -4,10 +4,11 @@ import { ArrowRight, BarChart3, TrendingUp, DollarSign, Users } from 'lucide-rea
 export const metadata = { title: 'Reports — Jeton Docs' };
 
 const reports = [
-  { icon: TrendingUp, name: 'Revenue Trend', desc: 'Monthly revenue over time. Compare current vs previous periods.' },
-  { icon: BarChart3, name: 'Pipeline Report', desc: 'Deal counts and values by stage. Highlights conversion rates.' },
-  { icon: DollarSign, name: 'Expense Report', desc: 'Spending by category, account, or date range.' },
-  { icon: Users, name: 'Client Report', desc: 'Revenue per client, deal count, and lifetime value.' },
+  { icon: TrendingUp, name: 'Profit by product', desc: 'Income and costs of each product for the days you choose. Say which product a cost is for; the rest is shared. The total is the profit in Accounting.' },
+  { icon: BarChart3, name: 'Cash flow', desc: 'Money that came in and went out each month, and why. Moves between our own accounts are left out.' },
+  { icon: DollarSign, name: 'Recurring income', desc: 'What running subscriptions bring in each month, with the DRAIS schools from DRAIS itself.' },
+  { icon: Users, name: 'Payroll cost', desc: 'What staff cost each month, with PAYE and NSSF, from approved pay runs.' },
+  { icon: BarChart3, name: 'Overview, Revenue, Expenses and Deals', desc: 'Totals of all money records so far, by way of payment, category and state.' },
 ];
 
 export default function ReportsPage() {
@@ -44,14 +45,14 @@ export default function ReportsPage() {
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Filtering & Date Ranges</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            All reports support custom date range filters. Select <strong className="text-foreground">This Month</strong>, <strong className="text-foreground">Last Quarter</strong>, <strong className="text-foreground">Year to Date</strong>, or pick a custom start/end date. Reports update in real-time as filters change.
+            Profit by product and cash flow start with this financial year, and payroll cost too. Choose other days or months at the top. Overview, Revenue, Expenses and Deals always show everything.
           </p>
         </section>
 
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Exporting Data</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Reports can be exported to <strong className="text-foreground">CSV</strong> for use in spreadsheets. Use the export button in the top-right of any report view. The CSV includes all rows in the current filter — not just the visible page.
+            <strong className="text-foreground">Download</strong> on a company report saves it as a file that opens in Excel. It has the days you chose.
           </p>
         </section>
 

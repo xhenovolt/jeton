@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Briefcase } from 'lucide-react';
+import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Briefcase, PieChart, ArrowLeftRight, Repeat, Wallet } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { formatCurrency } from '@/lib/format-currency';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import Company, { COMPANY } from '@/components/reports/Company';
 
 function StatCard({ label, value, icon: Icon, color = 'blue' }) {
   return (
@@ -14,13 +16,20 @@ function StatCard({ label, value, icon: Icon, color = 'blue' }) {
   );
 }
 
+const COMPANY_ICONS = { profit: PieChart, cash: ArrowLeftRight, recurring: Repeat, payroll: Wallet };
+
 export default function ReportsPage() {
+  const { user, hasPermission } = usePermissions();
+  const company = COMPANY.filter(([, , right]) => user?.is_superadmin || user?.role === 'superadmin' || hasPermission(right));
   const [reportType, setReportType] = useState('overview');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  useEffect(() => { fetchReport(); }, [reportType]);
+  const isCompany = COMPANY.some(([k]) => k === reportType);
+
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get('tab'); if (COMPANY.some(([k]) => k === t)) setReportType(t); }, []);
+  useEffect(() => { if (!isCompany) fetchReport(); }, [reportType]);
 
   const fetchReport = async () => {
     setLoading(true);
@@ -78,7 +87,7 @@ export default function ReportsPage() {
         <p className="text-sm text-muted-foreground mt-1">Financial and business intelligence</p>
       </div>
 
-      {loadError && (
+      {loadError && !isCompany && (
         <div className="flex items-center justify-between gap-3 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 px-4 py-3 rounded-lg text-sm">
           <span>{loadError}</span>
           <button onClick={fetchReport} className="underline hover:no-underline font-medium shrink-0">Retry</button>
@@ -91,6 +100,7 @@ export default function ReportsPage() {
           { key: 'revenue', label: 'Revenue', icon: TrendingUp },
           { key: 'expenses', label: 'Expenses', icon: TrendingDown },
           { key: 'deals', label: 'Deals', icon: Briefcase },
+          ...company.map(([key, label]) => ({ key, label, icon: COMPANY_ICONS[key] })),
         ].map(tab => (
           <button key={tab.key} onClick={() => setReportType(tab.key)} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${reportType === tab.key ? 'bg-blue-600 text-white' : 'bg-muted text-muted-foreground hover:bg-muted/80'}`}>
             <tab.icon className="w-4 h-4" /> {tab.label}
@@ -98,7 +108,7 @@ export default function ReportsPage() {
         ))}
       </div>
 
-      {loading ? (
+      {isCompany ? <Company which={reportType} /> : loading ? (
         <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" /></div>
       ) : !data ? (
         <div className="text-center py-16 text-muted-foreground">No data available</div>
@@ -184,6 +194,7 @@ export default function ReportsPage() {
             <StatCard label="Total Collected" value={formatCurrency(data.total_collected)} icon={TrendingUp} color="emerald" />
             <StatCard label="Collection Rate" value={`${data.collection_rate || 0}%`} icon={BarChart3} color="cyan" />
           </div>
+          {data.unconverted > 0 && <p className="text-sm text-muted-foreground">{data.unconverted} {data.unconverted === 1 ? 'deal is' : 'deals are'} in a currency without an exchange rate and not in the amounts.</p>}
           {data.by_status?.length > 0 && (
             <div className="bg-card rounded-xl border p-5">
               <h3 className="font-semibold mb-3">Deals by Status</h3>

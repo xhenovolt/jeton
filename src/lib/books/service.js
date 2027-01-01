@@ -499,22 +499,22 @@ export async function productIncome(s, { from, to }) {
   const [{ rows }, systems, drais] = await Promise.all([
     query(
       `WITH RECURSIVE tree AS (SELECT id, id AS root FROM gl_entries WHERE about IS NULL UNION ALL SELECT e.id, t.root FROM gl_entries e JOIN tree t ON e.about = t.id)
-       SELECT y.id AS system_id, COALESCE(y.name, v.name) AS product, l.metadata->>'drais' IS NOT NULL AS drais, a.name AS account, a.code, SUM(g.credit - g.debit)::float AS amount
+       SELECT COALESCE(y.id, v.id) AS product_id, COALESCE(y.name, v.name) AS product, l.metadata->>'drais' IS NOT NULL AS drais, a.name AS account, a.code, SUM(g.credit - g.debit)::float AS amount
          FROM gl_lines g JOIN gl_accounts a ON a.id = g.account_id AND a.type = 'income' JOIN gl_entries e ON e.id = g.entry_id JOIN tree t ON t.id = e.id JOIN gl_entries r ON r.id = t.root
          LEFT JOIN ledger l ON r.source = 'ledger:' || l.id LEFT JOIN payments p ON p.id = l.source_id LEFT JOIN deals d ON d.id = p.deal_id LEFT JOIN systems y ON y.id = d.system_id LEFT JOIN services v ON v.id = d.service_id
         WHERE e.entry_date BETWEEN $1 AND $2 GROUP BY 1, 2, 3, 4, 5 HAVING SUM(g.credit - g.debit) <> 0 ORDER BY a.code`, [since, until]),
     optional(`SELECT id, name FROM systems WHERE status <> 'archived' ORDER BY name`),
     optional(`SELECT d.system_id, y.name FROM drais_money_setup d LEFT JOIN systems y ON y.id = d.system_id WHERE d.id = 1`),
   ]);
-  const products = new Map(systems.map((y) => [y.id, { name: y.name, amount: 0, parts: [] }]));
+  const products = new Map(systems.map((y) => [y.id, { id: y.id, name: y.name, amount: 0, parts: [] }]));
   for (const r of rows) {
-    const id = r.drais ? drais[0]?.system_id : r.system_id; const name = r.drais ? drais[0]?.name ?? 'DRAIS' : r.product;
-    const key = id ?? name ?? ''; if (!products.has(key)) products.set(key, { name: name ?? null, amount: 0, parts: [] });
+    const id = r.drais ? drais[0]?.system_id : r.product_id; const name = r.drais ? drais[0]?.name ?? 'DRAIS' : r.product;
+    const key = id ?? name ?? ''; if (!products.has(key)) products.set(key, { id: id ?? null, name: name ?? null, amount: 0, parts: [] });
     const p = products.get(key); p.amount = (cents(p.amount) + cents(r.amount)) / 100;
     const part = p.parts.find((x) => x.name === r.account); if (part) part.amount = (cents(part.amount) + cents(r.amount)) / 100; else p.parts.push({ name: r.account, amount: r.amount });
   }
   const list = [...products.values()].sort((a, b) => (a.name === null) - (b.name === null) || b.amount - a.amount || a.name.localeCompare(b.name));
-  return { from: since, to: until, products: list, total: list.reduce((n, p) => n + cents(p.amount), 0) / 100 };
+  return { from: since, to: until, products: list, drais: drais[0] ? { id: drais[0].system_id, name: drais[0].name ?? 'DRAIS' } : null, total: list.reduce((n, p) => n + cents(p.amount), 0) / 100 };
 }
 
 /** Everything a person should look at. Nothing here is corrected by itself. */

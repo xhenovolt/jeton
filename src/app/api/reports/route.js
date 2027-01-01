@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { financialSummary, monthlyFinancials } from '@/lib/finance-summary.js';
+import { dealSummary, expenseSummary, financialSummary, monthlyFinancials, revenueSummary } from '@/lib/finance-summary.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
 
@@ -48,7 +48,7 @@ export async function GET(request) {
         GROUP BY DATE_TRUNC('month', l.entry_date), l.category
         ORDER BY month DESC
       `);
-      data.revenue = revenue.rows;
+      data = { revenue: revenue.rows, ...await revenueSummary() };
     }
 
     if (type === 'expenses') {
@@ -61,12 +61,12 @@ export async function GET(request) {
         FROM expenses e WHERE e.status != 'void'
         GROUP BY e.category ORDER BY total DESC
       `);
-      data.expensesByCategory = expenses.rows;
+      data = { expensesByCategory: expenses.rows, ...await expenseSummary() };
     }
 
     if (type === 'deals') {
       const deals = await query(`SELECT * FROM v_deal_payment_status ORDER BY total_amount DESC`);
-      data.deals = deals.rows;
+      data = { deals: deals.rows, ...await dealSummary(deals.rows) };
     }
 
     return NextResponse.json({ success: true, data });

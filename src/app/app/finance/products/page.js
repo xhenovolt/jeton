@@ -34,7 +34,7 @@ function Products({ turn }) {
             { label: 'Income', right: true, cell: (p) => ugx(p.amount) }]} />
           <p className="flex justify-between border-t border-border px-5 py-3 text-sm font-semibold text-foreground"><span>Total</span><span className="tabular-nums">{ugx(r.total)}</span></p>
         </Panel>)}</Loaded>
-      <p className="text-sm text-muted-foreground">A payment belongs to the system chosen on its deal. Money paid in DRAIS comes in by itself.</p>
+      <p className="text-sm text-muted-foreground">A payment belongs to the system chosen on its deal. Money paid in DRAIS comes in by itself. <Link href="/app/reports?tab=profit" className="text-primary underline underline-offset-4">See the profit of each product</Link></p>
     </div>
   );
 }
