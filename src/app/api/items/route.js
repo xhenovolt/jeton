@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 const VALID_CATEGORIES = ['hardware','clothing','infrastructure','transport','office_equipment','branding_material','software','other'];
 const VALID_TYPES = ['development_tool','sales_tool','infrastructure','equipment','branding','transport','other'];
@@ -80,7 +81,7 @@ export async function GET(request) {
 }
 
 // POST /api/items
-export async function POST(request) {
+async function create(request) {
   try {
     const perm = await requirePermission(request, 'operations.manage');
     if (perm instanceof NextResponse) return perm;
@@ -268,3 +269,9 @@ export async function DELETE(request) {
     return NextResponse.json({ success: false, error: 'Failed to delete item' }, { status: 500 });
   }
 }
+
+/** Buying something above the approval limit: a second person decides first. Without an account no money is recorded. */
+export const POST = withApproval(create, {
+  rights: ['operations.manage'], kinds: ['spend'],
+  describe: (b) => b.name && b.purchase_cost && b.account_deducted_from && { kind: 'spend', what: `Buying: ${b.name}`, amount: b.purchase_cost, currency: b.currency, accounts: [b.account_deducted_from], details: [['Kind', b.category], ['From whom', b.provider], ['Date', b.acquisition_date], ['Notes', b.notes]] },
+});

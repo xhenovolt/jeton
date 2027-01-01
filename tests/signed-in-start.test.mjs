@@ -16,9 +16,12 @@ test('the splash looks again when the app is entered, not only when the page loa
 
 test('changing money records needs a permission, not just a sign-in', () => {
   for (const r of ['expenses', 'budgets', 'liabilities', 'items', 'operations', 'obligations', 'capital-allocation', 'system-costs', 'transfers', 'ledger', 'payments', 'payouts', 'accounts']) {
-    const handlers = read(`src/app/api/${r}/route.js`).split(/(?=export async function )/).filter((h) => /^export async function (POST|PUT|PATCH|DELETE)/.test(h));
-    assert.ok(handlers.length, r);
-    for (const h of handlers) assert.match(h, /require(Any)?Permission\(/, `${r}: ${h.slice(22, 40)}`);
+    // A route behind the approval limit is `export const POST = withApproval(record, ...)`: then `record` is what has to ask.
+    const text = read(`src/app/api/${r}/route.js`); const wrapped = [...text.matchAll(/^export const (?:POST|PUT|PATCH|DELETE) = withApproval\((\w+),/gm)].map((m) => m[1]);
+    assert.equal([...text.matchAll(/^export const (POST|PUT|PATCH|DELETE)\b/gm)].length, wrapped.length, r);
+    const handlers = text.split(/(?=^(?:export )?async function )/m).filter((h) => /^export async function (POST|PUT|PATCH|DELETE)/.test(h) || wrapped.includes(h.match(/^async function (\w+)/)?.[1]));
+    for (const name of wrapped) assert.ok(handlers.some((h) => h.startsWith(`async function ${name}(`)), `${r}: ${name}`);
+    for (const h of handlers) assert.match(h, /require(Any)?Permission\(/, `${r}: ${h.slice(0, 40)}`);
   }
 });
 

@@ -3,6 +3,7 @@ import { query, withTransaction } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 // GET /api/transfers
 export async function GET(request) {
@@ -24,7 +25,7 @@ export async function GET(request) {
 }
 
 // POST /api/transfers - Create transfer WITH two ledger entries
-export async function POST(request) {
+async function record(request) {
   try {
     const perm = await requirePermission(request, 'finance.create');
     if (perm instanceof NextResponse) return perm;
@@ -92,3 +93,13 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: 'Failed to create transfer' }, { status: 500 });
   }
 }
+
+/** Above the approval limit a second person decides first. Looks at whichever side is more. */
+export const POST = withApproval(record, {
+  rights: ['finance.create'], kinds: ['transfer'],
+  describe: async (b) => {
+    if (!b.from_account_id || !b.to_account_id || !b.amount || b.from_account_id === b.to_account_id) return null;
+    const to = (await query('SELECT name FROM accounts WHERE id::text = $1', [String(b.to_account_id)])).rows[0]?.name; const sameMoney = !b.to_currency || b.to_currency === (b.currency || 'UGX');
+    return { kind: 'transfer', what: `Transfer to ${to ?? 'another account'}`, amount: sameMoney && Math.abs(Number(b.to_amount)) > Math.abs(Number(b.amount)) ? b.to_amount : b.amount, currency: b.currency, accounts: [b.from_account_id], details: [['To', to], ['Arrives', b.to_amount && `${b.to_currency || b.currency || 'UGX'} ${b.to_amount}`], ['For', b.description], ['Reference', b.reference], ['Date', b.transfer_date]] };
+  },
+});

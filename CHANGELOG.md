@@ -12,6 +12,19 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.14.0 — 2027-01-01 — A second person for large payments
+
+- Settings, Approval Limit: a superadmin can switch on that a payment above an amount they choose waits until somebody
+  else approves it. It is off until then, can be switched off at any time, and can be limited to some kinds: costs and things bought,
+  transfers, money taken off an account by hand, salaries and taxes recorded as paid, and money sent through MarzPay, in Jeton and in DRAIS.
+- Company, Payment Approvals: what waits, for whom, and what became of it. Nobody can approve their own. An approval is good for exactly
+  what was asked, once, for 7 days; another amount or another person to pay needs a new one. Approving does not pay: the person who
+  asked finishes it, with their password where one is needed.
+- A refused payment keeps its approval. When the answer gets lost the approval is over, and the page says to check first.
+- New right "Approve payments above the approval limit" (finance.approve). Superadmins have it.
+- Transfers now says why a transfer was not recorded, instead of nothing.
+- Migration 1003 only adds two tables. Jeton also makes them by itself.
+
 ## 1.13.0 — 2027-01-01 — Company reports under Reports: profit by product (costs can be given to a product), cash flow, recurring income and payroll cost, each with a download. The Revenue, Expenses and Deals tabs showed zeros and now show the real amounts.
 
 ## 1.12.0 — 2027-01-01 — Salaries can be sent through MarzPay, to mobile money and bank accounts (Payroll, Settings switches it on). Each salary goes out once, and counts as paid only when MarzPay confirms it; the charge is recorded as a cost. MarzPay callbacks signed in its newer way are now accepted.

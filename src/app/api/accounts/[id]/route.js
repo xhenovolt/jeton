@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 export async function GET(request, { params }) {
   try {
@@ -43,7 +44,7 @@ export async function PUT(request, { params }) {
   }
 }
 
-export async function PATCH(request, { params }) {
+async function change(request, { params }) {
   try {
     const perm = await requirePermission(request, 'finance.create');
     if (perm instanceof NextResponse) return perm;
@@ -150,3 +151,8 @@ export async function DELETE(request, { params }) {
   }
 }
 
+/** Taking money off an account above the approval limit: a second person decides first. */
+export const PATCH = withApproval(change, {
+  rights: ['finance.create'], kinds: ['adjust'], only: (b) => b.action === 'adjust_balance' && !(parseFloat(b.amount) > 0),
+  describe: (b, { params }) => b.amount && String(b.reason ?? '').trim().length >= 5 && { kind: 'adjust', what: `Taken off by hand: ${b.reason}`, amount: b.amount, accounts: [params.id], details: [['Date', b.entry_date]] },
+});

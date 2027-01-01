@@ -8,6 +8,9 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/permissions.js';
 import { logAuthEvent, extractRequestMetadata } from '@/lib/audit.js';
+import { withApproval } from '@/lib/approvals/guard.js';
+import { draisCost } from '@/lib/approvals/drais.js';
+import { movesDraisMoney } from '@/lib/approvals/rules.js';
 import { draisControl, DraisControlError } from '@/lib/drais-control.js';
 
 export const dynamic = 'force-dynamic';
@@ -38,12 +41,16 @@ async function pass(request, { params }) {
     // 401 from DRAIS means "this person is not linked or not allowed there", never "sign in to Jeton again".
     // A wrong Control Center password is also a 401, and then its own words are the useful ones.
     if (r.status === 401) return NextResponse.json({ error: r.data.error && r.data.error !== 'Not authenticated' ? r.data.error : 'DRAIS did not accept this. Check your link on the Connection page, and what Jeton may do in the DRAIS Control Center.', code: 'DRAIS_REFUSED' }, { status: 403 });
-    return NextResponse.json(r.data, { status: r.status, headers: { 'cache-control': 'no-store' } });
+    // DRAIS said no itself (MarzPay or the bank would not): nothing was sent, so an approval stays good.
+    return NextResponse.json(r.data, { status: r.status, headers: { 'cache-control': 'no-store', ...(changing && r.status > 500 && r.data.error ? { 'x-payment-unclear': '0' } : {}) } });
   } catch (e) {
     if (!(e instanceof DraisControlError)) throw e;
     if (changing) await logAuthEvent('DRAIS_CHANGE', userId, { route, action: body?.action ?? null, status: e.status, code: e.code, operation: id }, { ip });
-    return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
+    // No answer: it may have been done. An approval is not good for a second try then, unless it is the very same one.
+    return NextResponse.json({ error: e.message, code: e.code }, { status: e.status, headers: changing && ['NO_ANSWER', 'BAD_ANSWER'].includes(e.code) ? { 'x-payment-unclear': '1' } : {} });
   }
 }
 
-export { pass as GET, pass as POST, pass as PUT, pass as DELETE };
+/** Money sent through MarzPay above the approval limit: a second person decides first. */
+const POST = withApproval(pass, { rights: ['drais.control'], kinds: ['marzpay'], only: (b, params) => movesDraisMoney(params.path.join('/'), b), describe: draisCost });
+export { pass as GET, POST, pass as PUT, pass as DELETE };

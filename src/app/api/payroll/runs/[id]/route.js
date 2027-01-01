@@ -6,6 +6,8 @@
 import { answer, needs, rights, withRight } from '@/lib/payroll/route.js';
 import { no } from '@/lib/payroll/rules.js';
 import { addLine, approveRun, changeLine, dropLine, dropRun, getRun, getSettings, isId, markLines, moneyAccounts, payLines, redo, reopenRun, today } from '@/lib/payroll/service.js';
+import { withApproval } from '@/lib/approvals/guard.js';
+import { salariesCost } from '@/lib/approvals/payroll.js';
 import { listWallets, sendsOf } from '@/lib/payroll/sends.js';
 export const dynamic = 'force-dynamic';
 export const GET = withRight('view', async ({ auth, id }) => {
@@ -19,9 +21,11 @@ const ACTIONS = {
   approve: ['approve', (id, b, u) => approveRun(id, u)], reopen: ['approve', (id) => reopenRun(id)],
   paid: ['pay', (id, b, u) => payLines(id, b, u)], sent: ['pay', (id, b) => markLines(id, b, 'sent')], failed: ['pay', (id, b) => markLines(id, b, 'failed')],
 };
-export const POST = withRight('view', async ({ auth, log, id, body }) => {
+const change = withRight('view', async ({ auth, log, id, body }) => {
   const b = await body(); const a = Object.hasOwn(ACTIONS, b.action ?? '') ? ACTIONS[b.action] : no('Jeton does not know this action');
   await needs(auth, a[0]); const result = await a[1](id, b, auth.userId);
   await log(`PAYROLL_RUN_${b.action.toUpperCase()}`, { run: id, ...(b.ids ? { lines: b.ids } : {}), result: result ?? null });
   return answer({ ok: true });
 });
+/** Salaries paid above the approval limit: a second person decides first. */
+export const POST = withApproval(change, { rights: ['payroll.pay'], kinds: ['payroll'], only: (b) => b.action === 'paid', describe: (b, { params }) => salariesCost(params.id, b) });

@@ -6,13 +6,15 @@
 import { answer, needs, withRight } from '@/lib/payroll/route.js';
 import { no } from '@/lib/payroll/rules.js';
 import { getSettings, isId } from '@/lib/payroll/service.js';
+import { withApproval } from '@/lib/approvals/guard.js';
+import { sendCost } from '@/lib/approvals/payroll.js';
 import { bankNames, cancelQueued, checkRun, checkSend, decideSend, planSend, startSend, stepSend } from '@/lib/payroll/sends.js';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 export const GET = withRight('view', async () => answer({ banks: (await getSettings()).marz ? await bankNames() : [] }));
 /** Where MarzPay reports back. Without a public https address it cannot, and the checks from the page do it alone. */
 const back = (request) => { const base = process.env.APP_PUBLIC_URL?.trim().replace(/\/+$/, '') || new URL(request.url).origin; return base.startsWith('https:') ? `${base}/api/finance/marzpay/webhook` : null; };
-export const POST = withRight('view', async ({ request, auth, log, body }) => {
+const change = withRight('view', async ({ request, auth, log, body }) => {
   const b = await body(); if (!isId(b.run)) no('This pay run is gone', 404);
   if (b.action === 'check') { await checkRun(b.run); return answer({ ok: true }); }
   await needs(auth, 'send');
@@ -24,3 +26,5 @@ export const POST = withRight('view', async ({ request, auth, log, body }) => {
   if (b.action === 'decide') { await decideSend(b.send, b.arrived === true, auth.userId); return answer({ ok: true }); }
   return no('Jeton does not know this action');
 });
+/** Above the approval limit a second person decides first. Once people are in the queue, sending them needs nobody else. */
+export const POST = withApproval(change, { rights: ['payroll.send'], kinds: ['marzpay'], only: (b) => b.action === 'start', describe: sendCost });

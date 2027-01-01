@@ -32,7 +32,8 @@ export default function TransfersPage() {
       const body = { ...form, amount: parseFloat(form.amount) };
       if (!body.description) delete body.description;
       const res = await fetchWithAuth('/api/transfers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if ((await res.json()).success) { toast.success('Transfer completed'); setShowForm(false); setForm({ from_account_id: '', to_account_id: '', amount: '', description: '' }); fetchTransfers(); }
+      const json = await res.json(); if (!json.success) { toast.error(json.error || 'The transfer was not recorded.', { duration: 9000 }); return; }
+      { toast.success('Transfer completed'); setShowForm(false); setForm({ from_account_id: '', to_account_id: '', amount: '', description: '' }); fetchTransfers(); }
     } catch (err) { console.error(err); } finally { setSaving(false); }
   };
 

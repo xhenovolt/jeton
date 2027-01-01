@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db.js';
 import { requirePermission, buildDataScopeFilter, requireAnyPermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 // GET /api/expenses (data-scope enforced)
 export async function GET(request) {
@@ -70,7 +71,7 @@ export async function GET(request) {
 }
 
 // POST /api/expenses - Create expense WITH automatic ledger entry
-export async function POST(request) {
+async function record(request) {
   try {
     const perm = await requireAnyPermission(request, ['expenses.create', 'finance.create']);
     if (perm instanceof NextResponse) return perm;
@@ -120,3 +121,9 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: 'Failed to create expense' }, { status: 500 });
   }
 }
+
+/** Above the approval limit a second person decides first. */
+export const POST = withApproval(record, {
+  rights: ['expenses.create', 'finance.create'], kinds: ['spend'],
+  describe: (b) => b.account_id && b.amount && b.category && b.description && { kind: 'spend', what: `Cost: ${b.description}`, amount: b.amount, currency: b.currency, accounts: [b.account_id], details: [['Kind', b.category], ['Paid to', b.vendor], ['Date', b.expense_date], ['Notes', b.notes]] },
+});

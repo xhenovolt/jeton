@@ -49,6 +49,7 @@ export default function SettingsPage() {
         {[
           { href: '/app/settings/company', icon: Building2, label: 'Company Branding', desc: 'Logo, address & contact info' },
           { href: '/app/settings/financial', icon: DollarSign, label: 'Financial', desc: 'Currency & formatting' },
+          { href: '/app/settings/approvals', icon: ShieldCheck, label: 'Approval Limit', desc: 'Large payments need a second person' },
           { href: '/app/settings/deals', icon: Briefcase, label: 'Deals', desc: 'Deletion policy for deals with payments' },
           { href: '/app/settings/appearance', icon: Palette, label: 'Appearance', desc: 'Theme & colors' },
           { href: '/app/settings/login', icon: Palette, label: 'Login Page', desc: 'Design and holiday greetings' },

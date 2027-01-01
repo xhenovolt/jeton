@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { dispatch } from '@/lib/system-events.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 const VALID_CATEGORIES = [
   'transport', 'prospecting', 'internet_data', 'marketing',
@@ -76,7 +77,7 @@ export async function GET(request) {
 }
 
 // POST /api/operations — Create with optional ledger entry
-export async function POST(request) {
+async function create(request) {
   try {
     const perm = await requirePermission(request, 'operations.manage');
     if (perm instanceof NextResponse) return perm;
@@ -163,7 +164,7 @@ export async function POST(request) {
 }
 
 // PATCH /api/operations — Edit operation, optionally link/update expense
-export async function PATCH(request) {
+async function change(request) {
   try {
     const perm = await requirePermission(request, 'operations.manage');
     if (perm instanceof NextResponse) return perm;
@@ -301,3 +302,13 @@ export async function DELETE(request) {
     return NextResponse.json({ success: false, error: 'Failed to delete operation' }, { status: 500 });
   }
 }
+
+/** A cost above the approval limit: a second person decides first. Without an account no money is recorded. */
+const costOf = (o) => o.amount && isUUID(o.account_id) && { kind: 'spend', what: `Operation: ${o.title || o.description || o.operation_type || 'without a title'}`, amount: o.amount, currency: o.currency, accounts: [o.account_id], details: [['Kind', o.category], ['Paid to', o.vendor], ['Date', o.operation_date instanceof Date ? o.operation_date.toISOString().slice(0, 10) : o.operation_date], ['Notes', o.notes]] };
+const LIMIT = { rights: ['operations.manage'], kinds: ['spend'] };
+export const POST = withApproval(create, { ...LIMIT, describe: costOf });
+/** Changing an operation only records money the first time it has both an amount and an account. */
+export const PATCH = withApproval(change, { ...LIMIT, describe: async (b) => {
+  const now = isUUID(b.id) && (await query('SELECT * FROM operations WHERE id = $1', [b.id])).rows[0]; if (!now || now.ledger_entry_id) return null;
+  return costOf({ ...now, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) });
+} });

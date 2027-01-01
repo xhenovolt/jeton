@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 // GET /api/ledger — finance.view
 export async function GET(request) {
@@ -86,7 +87,7 @@ export async function GET(request) {
 }
 
 // POST /api/ledger — finance.create (admin only)
-export async function POST(request) {
+async function record(request) {
   // finance.ledger_entry gates the elevated "manual ledger entry" action.
   // Falls back to finance.create for backwards compatibility — any role
   // granted either works (and superadmins bypass via requirePermission).
@@ -119,3 +120,9 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: 'Failed to create ledger entry' }, { status: 500 });
   }
 }
+
+/** Taking money off an account above the approval limit: a second person decides first. Adding money is not a payment. */
+export const POST = withApproval(record, {
+  rights: ['finance.ledger_entry', 'finance.create'], kinds: ['adjust'], only: (b) => !(Number(b.amount) > 0),
+  describe: (b) => b.account_id && b.amount && b.description && { kind: 'adjust', what: `Taken off by hand: ${b.description}`, amount: b.amount, currency: b.currency, accounts: [b.account_id], details: [['Kind', b.category], ['Date', b.entry_date]] },
+});
