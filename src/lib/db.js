@@ -91,6 +91,15 @@ function initializePool() {
   return pool;
 }
 
+/** One connection of its own, for work that may take minutes. The caller ends it. */
+export async function openClient() {
+  const { connectionString, ssl } = initializePool().options;
+  const client = new pg.Client({ connectionString, ssl, connectionTimeoutMillis: 15_000, keepAlive: true });
+  client.on('error', (e) => console.warn('[db] connection lost:', e.message));
+  await client.connect();
+  return client;
+}
+
 /**
  * Classify an error so we can decide whether to retry once or fail fast.
  *

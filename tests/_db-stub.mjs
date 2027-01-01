@@ -10,3 +10,4 @@ export const getPool = boom;
 export const testConnection = boom;
 export class DatabaseUnavailableError extends Error {}
 export default { query, withTransaction };
+export const openClient = () => { throw new Error('openClient() reached the database in a unit test'); };
