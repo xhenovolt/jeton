@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyAuth } from '@/lib/auth-utils.js';
-import { getPool } from '@/lib/db.js';
+import { listen } from '@/lib/notification-listener.js';
 
 /**
  * GET /api/notifications/stream — Server-Sent Events for real-time notifications
@@ -13,7 +13,7 @@ export async function GET(request) {
   }
 
   const userId = auth.userId;
-  let pgClient = null;
+  let stopListening = null;
   let heartbeatInterval = null;
   let closed = false;
 
@@ -46,26 +46,12 @@ export async function GET(request) {
 
       // Listen for PG notifications
       try {
-        const pool = getPool();
-        pgClient = await pool.connect();
-
-        await pgClient.query('LISTEN new_notification');
-
-        pgClient.on('notification', (msg) => {
-          if (closed) return;
-          try {
-            const payload = JSON.parse(msg.payload);
-            // Only forward notifications for this user
-            if (payload.recipient_user_id === userId) {
-              send('notification', payload);
-            }
-          } catch {}
-        });
-
-        pgClient.on('error', () => {
-          closed = true;
-          cleanup();
-        });
+        const stop = await listen((payload) => {
+          // Only forward notifications for this user
+          if (!closed && payload.recipient_user_id === userId) send('notification', payload);
+        }, () => cleanup());
+        // The page may have been closed while this was connecting.
+        if (closed) stop(); else stopListening = stop;
       } catch (err) {
         console.error('[SSE] PG LISTEN setup failed:', err.message);
         // Fallback: still keep the stream open for heartbeats
@@ -77,11 +63,8 @@ export async function GET(request) {
       function cleanup() {
         closed = true;
         if (heartbeatInterval) clearInterval(heartbeatInterval);
-        if (pgClient) {
-          pgClient.query('UNLISTEN new_notification').catch(() => {});
-          pgClient.release();
-          pgClient = null;
-        }
+        stopListening?.();
+        stopListening = null;
       }
 
       // Handle client disconnect via AbortSignal
