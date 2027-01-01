@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 export const KINDS = {
   spend: 'Costs, and things bought', transfer: 'Transfers between accounts', adjust: 'Money taken off an account by hand',
-  payroll: 'Salaries, advances, PAYE and NSSF recorded as paid', marzpay: 'Money sent through MarzPay',
+  payroll: 'Salaries, advances, PAYE and NSSF recorded as paid', marzpay: 'Money sent through MarzPay', owners: 'Dividends and money paid back to shareholders',
 };
 export const SETTINGS = { on: false, amount: 1000000, kinds: Object.keys(KINDS) };
 /** An approval that is not used in this time has to be asked for again. */

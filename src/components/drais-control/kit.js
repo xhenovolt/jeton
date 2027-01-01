@@ -159,7 +159,7 @@ export const Pages = ({ page, pages, total, onPage }) => pages > 1 && (
 
 /**
  * Asks before a change, with whatever has to be filled in. Give `ask`:
- *   { title, text, button, danger, path, method, fields: [{ name, label, type, options, value, required, help, min, max }],
+ *   { title, text, button, danger, path, method, fields: [{ name, label, type, options, value, required, help, min, max, step }],
  *     body(values), send (another way to send it than to DRAIS), done: 'text' | (answer) => node }
  * A node from done() stays on screen until closed (for a temporary password).
  */
@@ -188,7 +188,7 @@ export function Ask({ ask, onClose, onDone }) {
             <label key={f.name} className="block text-sm font-medium text-foreground">{f.label}
               {f.type === 'select' ? (
                 <select required={f.required} value={values[f.name] ?? ''} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={`${field} mt-1`}>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              ) : <input type={f.type ?? 'text'} required={f.required} min={f.min} max={f.max} maxLength={f.maxLength} value={values[f.name] ?? ''} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={`${field} mt-1`} />}
+              ) : <input type={f.type ?? 'text'} required={f.required} min={f.min} max={f.max} step={f.step} maxLength={f.maxLength} value={values[f.name] ?? ''} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className={`${field} mt-1`} />}
               {f.help && <span className="mt-1 block text-xs font-normal text-muted-foreground">{f.help}</span>}
             </label>
           ))}

@@ -176,6 +176,8 @@ export const menuItems = [
       { label: 'Contracts', href: '/app/contracts', description: 'Work contracts & NDAs', permission: 'contracts.view' },
       { label: 'Payroll', href: '/app/payroll', description: 'Salaries, payslips, PAYE and NSSF', permission: 'payroll.view' },
       { label: 'My Pay', href: '/app/my-pay', description: 'Your own payslips', permission: null },
+      { label: 'Shareholders', href: '/app/shareholders', description: 'Who owns the company, share changes and dividends', permission: 'shareholders.view' },
+      { label: 'My Shares', href: '/app/my-shares', description: 'Your own shares and dividends', permission: 'my_shares.view' },
       { label: 'Payment Approvals', href: '/app/payment-approvals', description: 'Payments waiting for a second person', permission: null },
       { label: 'Org Hierarchy', href: '/app/org-hierarchy', description: 'Department & role tree', permission: 'staff.view' },
       { label: 'Control Tower', href: '/app/control-tower', description: 'Authority & structural health', permission: 'staff.view' },

@@ -12,6 +12,19 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.15.0 — 2027-01-01 — Shareholders: who owns the company, share changes and dividends
+
+- Company, Shareholders holds the share register: the kinds of share, how many may be issued, who holds how many, and how it stood on any earlier day. Who owns what is always worked out from the completed share changes and is stored nowhere else.
+- A share change (new shares, a transfer, shares taken back, a correction) is prepared, approved with the decision the company took on paper, and completed with the paper that completes it. Paying money or pressing one button never changes an owner. Nothing completed can be altered or deleted, in the database too; a mistake is corrected with a second change.
+- What happened before Jeton can be entered from the company's papers in one step, with its real date.
+- Money for shares is share capital in Accounting, never income. A declared dividend is owed until it is paid and is never a cost. Nothing is marked as paid until somebody records that it was.
+- Shareholders with a login see only their own shares, dividends and papers under My Shares. They can ask for new shares and, if the company allows it, propose transfers. Salaries are never shown.
+- The register and a statement for each shareholder as a PDF. Papers can be kept with each shareholder.
+- New rights: see, manage, approve and record money for shareholders, and "See their own shares". Nobody has them until they are given. A second person for every approval can be switched on.
+- The approval limit has a new kind of payment: dividends and money paid back to shareholders. Where the limit is already on, tick it under Settings, Approval Limit.
+- Money above the nominal value of a share is counted as share capital too; an accountant can move it in Accounting.
+- Migration 1005 (Jeton also makes the tables by itself). Older share tables are left as they are; rows in them are shown for comparison and used nowhere.
+
 ## 1.14.1 — 2027-01-01 — Changing a page now needs the right to change it
 
 - Products, the sales pipeline, the knowledge base, systems (issues, changes, tech stack), proposals, the decision log, company branding, bug and feature statuses and the operations log could be changed by anybody who was signed in, or by anybody who was only allowed to look. They now ask for the matching right, on the server. Anybody may still report a bug, ask for a feature and comment.

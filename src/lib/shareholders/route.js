@@ -1,0 +1,19 @@
+/** Shared by the shareholder routes: who may do it, the answer, and one line in the audit log for every change. */
+import { NextResponse } from 'next/server';
+import { requirePermission, hasPermission } from '../permissions.js';
+import { logAuthEvent, extractRequestMetadata } from '../audit.js';
+import { EquityError } from './rules.js';
+
+export const answer = (b, status = 200) => NextResponse.json(b, { status, headers: { 'cache-control': 'private, no-store' } });
+export const may = (auth, action) => hasPermission(auth.userId, 'shareholders', action, auth.role);
+export const needs = async (auth, action) => { if (!(await may(auth, action))) throw new EquityError('Your role does not allow this. Ask a superadmin for the right.', 403); };
+export const rights = async (auth) => Object.fromEntries(await Promise.all(['manage', 'approve', 'pay'].map(async (a) => [a, await may(auth, a)])));
+/** right: 'shareholders.view' and the like. */
+export const withRight = (right, run) => async (request, ctx) => {
+  const perm = await requirePermission(request, right); if (perm instanceof NextResponse) return perm;
+  const log = (event, details) => logAuthEvent(event, perm.auth.userId, details, { ip: extractRequestMetadata(request).ip?.split(',')[0].trim() });
+  try { return await run({ request, auth: perm.auth, log, id: (await ctx?.params)?.id, q: new URL(request.url).searchParams, body: () => request.json().catch(() => ({})) }); } catch (e) {
+    if (e instanceof EquityError) return answer({ error: e.message }, e.status);
+    console.error('[shareholders]', e.message); return answer({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
+  }
+};

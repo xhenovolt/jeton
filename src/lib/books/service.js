@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '@/lib/db.js';
 import { BOOKS_SCHEMA } from './schema.js';
 import { payrollEntries } from '@/lib/payroll/rules.js';
+import { dividendEntries } from '@/lib/shareholders/rules.js';
 import { CHART, addDays, cents, dueShares, entriesFor, isDay, monthEnd, pair, problemWith, rateOn, roleOfCategory, smsEntries, tidy, today, yearStart } from './rules.js';
 
 /** Something the person can put right; the message is shown to them. */
@@ -103,6 +104,9 @@ export async function sync() {
   // Money that Payroll paid out settles what a pay run already counted as a cost. Read after the rows, so none is read without it.
   const payroll = new Map((await optional(PAYROLL_MONEY, [s.start_date])).map((r) => [r.ledger_id, r.role]));
   for (const r of rows) if (payroll.has(r.id)) r.book_role = payroll.get(r.id);
+  // Money from shareholders is share capital, never income, and a dividend is never a cost.
+  const owners = new Map((await optional(OWNERS_MONEY, [s.start_date])).map((r) => [r.ledger_id, r.role]));
+  for (const r of rows) if (owners.has(r.id)) r.book_role = owners.get(r.id);
   const classOf = new Map(items.map((i) => [i.id, i.financial_class]));
   for (const r of rows) if (tidy(r.category) === 'item_acquisition') r.item_class = classOf.get(r.source_id) ?? null;
 
@@ -115,13 +119,13 @@ export async function sync() {
       new Map((await tx(`SELECT key, entry_id, mark FROM gl_sources`)).rows.map((r) => [r.key, r])),
     ];
     const byRole = Object.fromEntries(chart.map((a) => [a.role, a.id]));
-    const sms = await smsMonths(tx, byRole); const runs = await payRuns(tx, byRole, now.start_date);
+    const sms = await smsMonths(tx, byRole); const runs = await payRuns(tx, byRole, now.start_date); const dividends = await declared(tx, byRole, now.start_date);
     const ofCategory = (category) => chosen.get(category) ?? byRole[roleOfCategory(category)];
     // While SMS are counted as they are sent, buying them is paying ahead. Otherwise they would cost twice.
     if (sms.from) for (const r of rows) if (!r.book_role && r.entry_date >= sms.from && (r.expense_category || r.source_type === 'expense') && ofCategory(tidy(r.expense_category ?? r.category)) === byRole.sms_cost) r.book_role = 'sms_ahead';
     const account = (x) => (x.role ? byRole[x.role] : ofCategory(x.category));
     const wanted = entriesFor(rows, { rates, money: (id) => banks.get(id), account });
-    for (const [key, e] of [...smsEntries(sms.months, account), ...payrollEntries(runs, account)]) wanted.entries.set(key, e);
+    for (const [key, e] of [...smsEntries(sms.months, account), ...payrollEntries(runs, account), ...dividendEntries(dividends, account)]) wanted.entries.set(key, e);
     // A record saved between reading the rows and taking the lock is simply posted next time; one that
     // somebody else already posted must not be reversed because our list is older.
     const live = new Set((await tx(`SELECT 'ledger:' || id AS k FROM ledger UNION SELECT 'transfer:' || source_id FROM ledger WHERE source_type LIKE 'transfer%' AND source_id IS NOT NULL`)).rows.map((r) => r.k));
@@ -171,11 +175,7 @@ const PAYROLL_MONEY = `SELECT x.ledger_id, CASE WHEN p.kind = 'advance' THEN 'st
 /** Approved pay runs as sums, with the advances they take back. Makes the accounts they need the first time. */
 async function payRuns(tx, byRole, start) {
   if (!(await tx(`SELECT to_regclass('payroll_runs') IS NOT NULL AS ok`)).rows[0].ok) return [];
-  for (const [code, name, role] of [['2310', 'NSSF to pay', 'nssf'], ['2400', 'Salaries to pay', 'pay_owed']]) {
-    byRole[role] ??= (await tx(
-      `INSERT INTO gl_accounts (code, name, type, role) SELECT n::text, $2, 'liability', $3 FROM generate_series($1::int, 2899) n
-        WHERE NOT EXISTS (SELECT 1 FROM gl_accounts WHERE code = n::text) ORDER BY n LIMIT 1 RETURNING id`, [code, name, role])).rows[0].id;
-  }
+  await makeAccounts(tx, byRole, [['2310', 'NSSF to pay', 'liability', 'nssf', 2899], ['2400', 'Salaries to pay', 'liability', 'pay_owed', 2899]]);
   // An advance paid out by Payroll is money staff owe. One given before accounting began was never counted here, and
   // one that was only marked as given is already a cost, if its money was recorded at all.
   const advances = (await tx(`SELECT to_regclass('salary_advances') IS NOT NULL AS ok`)).rows[0].ok;
@@ -190,6 +190,25 @@ async function payRuns(tx, byRole, start) {
            LEFT JOIN ${advances ? 'salary_advances' : '(SELECT NULL::uuid AS id, NULL::timestamp AS disbursed_at)'} a ON a.id = c.advance_id
            LEFT JOIN payroll_payments p ON p.advance_id = c.advance_id AND p.undone_at IS NULL) v ON TRUE
       WHERE r.state = 'approved' AND r.cost_date >= $1`, [start])).rows;
+}
+
+/** Accounts that accounting started without, because they came later. On the number they have in the chart, or the next free one. */
+async function makeAccounts(tx, byRole, list) {
+  for (const [code, name, type, role, last] of list) {
+    byRole[role] ??= (await tx(
+      `INSERT INTO gl_accounts (code, name, type, role) SELECT n::text, $2, $3, $4 FROM generate_series($1::int, $5::int) n
+        WHERE NOT EXISTS (SELECT 1 FROM gl_accounts WHERE code = n::text) ORDER BY n LIMIT 1 RETURNING id`, [code, name, type, role, last])).rows[0].id;
+  }
+}
+
+/** Money between the company and its shareholders. A dividend declared before accounting began is taken from the owners' share when it is paid. */
+const OWNERS_MONEY = `SELECT x.ledger_id, CASE WHEN m.kind IN ('in', 'back') THEN 'capital' WHEN d.declared_on < $1 THEN 'dividends' WHEN m.kind = 'tax' THEN 'taxes' ELSE 'dividends_owed' END AS role
+    FROM equity_money m LEFT JOIN equity_dividends d ON d.id = m.dividend_id CROSS JOIN LATERAL (VALUES (m.ledger_id), (m.undo_ledger_id)) x(ledger_id) WHERE x.ledger_id IS NOT NULL`;
+async function declared(tx, byRole, start) {
+  if (!(await tx(`SELECT to_regclass('equity_dividend_lines') IS NOT NULL AS ok`)).rows[0].ok) return [];
+  await makeAccounts(tx, byRole, [['2500', 'Dividends to pay', 'liability', 'dividends_owed', 2899], ['3300', 'Dividends declared', 'equity', 'dividends', 3999]]);
+  return (await tx(`SELECT d.id, c.name || ' shares' || CASE WHEN d.note <> '' THEN ', ' || d.note ELSE '' END AS name, d.declared_on::text AS on, SUM(l.gross) AS gross, SUM(l.tax) AS tax
+      FROM equity_dividends d JOIN equity_classes c ON c.id = d.class_id JOIN equity_dividend_lines l ON l.dividend_id = d.id WHERE d.state = 'declared' AND d.declared_on >= $1 GROUP BY d.id, c.name`, [start])).rows;
 }
 
 /** SMS sent per month when that cost is counted from DRAIS: { from, months }. Makes the account it needs the first time. */

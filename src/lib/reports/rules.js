@@ -37,7 +37,7 @@ export const GROUPS = [['customers', 'From customers'], ['running', 'Running the
 const GROUP = { receivable: 'customers', advance: 'customers', equipment: 'things', staff_loans: 'running', sms_ahead: 'running', payable: 'running', taxes: 'running', nssf: 'running', pay_owed: 'running', unexplained: 'unknown' };
 const BY_TYPE = { income: 'customers', expense: 'running', asset: 'things', liability: 'owners', equity: 'owners' };
 /** An amount owed is named for what paying it means. */
-const PAID = { receivable: 'Customers paying what they owed', payable: 'Suppliers', taxes: 'Taxes', nssf: 'NSSF', pay_owed: 'Salaries', staff_loans: 'Advances and loans to staff', sms_ahead: 'SMS bought' };
+const PAID = { receivable: 'Customers paying what they owed', payable: 'Suppliers', taxes: 'Taxes', nssf: 'NSSF', pay_owed: 'Salaries', staff_loans: 'Advances and loans to staff', sms_ahead: 'SMS bought', capital: 'Share capital', dividends_owed: 'Dividends', dividends: 'Dividends' };
 export const groupOf = ({ role, type }) => GROUP[role] ?? BY_TYPE[type];
 
 /** Every month from..to as 'YYYY-MM'. */
