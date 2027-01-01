@@ -18,3 +18,11 @@ test('the address of DRAIS comes from its own setting, else from the platform ad
   assert.equal(draisOrigin({ DRAIS_CONTROL_URL: 'https://c.example/', DRAIS_PLATFORM_BASE_URL: 'https://d.example/x' }), 'https://c.example');
   assert.equal(draisOrigin({}), null); assert.equal(draisOrigin({ DRAIS_CONTROL_URL: 'nonsense' }), null);
 });
+
+test('the money routes wait longer, and a password is never written to a log', async () => {
+  const { MONEY_ROUTES } = await import('../src/lib/drais-control.js');
+  assert.deepEqual(MONEY_ROUTES, ['wallet', 'bills', 'pay']);
+  const { readFileSync } = await import('node:fs');
+  const logs = readFileSync('src/app/api/drais/control/[...path]/route.js', 'utf8').match(/logAuthEvent\([^;]+;/g);
+  assert.ok(logs.length >= 2); for (const l of logs) assert.doesNotMatch(l, /password|\bbody\b(?!\?\.action)/);
+});

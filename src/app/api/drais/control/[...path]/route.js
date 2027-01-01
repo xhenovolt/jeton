@@ -2,6 +2,8 @@
  * Passes a signed-in person's request on to the DRAIS Control Center.
  * Looking needs drais.view in Jeton, changing needs drais.control. DRAIS then applies its own
  * list of allowed addresses and the permissions of the linked account, so this cannot widen anything.
+ * Money goes the same way: DRAIS checks the person's Control Center password, limits and repeats. A password
+ * passes through here once; only the route and the action are ever logged.
  */
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/permissions.js';
@@ -14,14 +16,16 @@ export const maxDuration = 60;
 async function pass(request, { params }) {
   const { path } = await params;
   const changing = request.method !== 'GET';
-  const perm = await requirePermission(request, changing ? 'drais.control' : 'drais.view');
+  const body = changing ? await request.json().catch(() => ({})) : undefined;
+  // Withdrawing one's own pay is for everybody who may open DRAIS here. DRAIS only ever gives a person their own.
+  const ownPay = request.method === 'POST' && path.join('/') === 'pay' && ['withdraw', 'recheck'].includes(body?.action);
+  const perm = await requirePermission(request, changing && !ownPay ? 'drais.control' : 'drais.view');
   if (perm instanceof NextResponse) return perm;
   if (!path.every((p) => /^[\w-]+$/.test(p))) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   // The browser names each change once, so pressing twice or sending again does it once.
   const id = request.headers.get('x-operation-id');
   if (changing && !/^[\w-]{16,64}$/.test(id ?? '')) return NextResponse.json({ error: 'The request has no operation id' }, { status: 400 });
-  const body = changing ? await request.json().catch(() => ({})) : undefined;
   const { userId, email } = perm.auth;
   const ip = extractRequestMetadata(request).ip.split(',')[0].trim();
   const route = path.join('/');
@@ -32,7 +36,8 @@ async function pass(request, { params }) {
     });
     if (changing) await logAuthEvent('DRAIS_CHANGE', userId, { route, action: body?.action ?? null, status: r.status, operation: id }, { ip });
     // 401 from DRAIS means "this person is not linked or not allowed there", never "sign in to Jeton again".
-    if (r.status === 401) return NextResponse.json({ error: 'DRAIS did not accept this. Check your link on the Connection page.', code: 'DRAIS_REFUSED' }, { status: 403 });
+    // A wrong Control Center password is also a 401, and then its own words are the useful ones.
+    if (r.status === 401) return NextResponse.json({ error: r.data.error && r.data.error !== 'Not authenticated' ? r.data.error : 'DRAIS did not accept this. Check your link on the Connection page, and what Jeton may do in the DRAIS Control Center.', code: 'DRAIS_REFUSED' }, { status: 403 });
     return NextResponse.json(r.data, { status: r.status, headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     if (!(e instanceof DraisControlError)) throw e;

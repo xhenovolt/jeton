@@ -15,6 +15,8 @@ export const TABS = [
   ['/plans', 'Plans', ['plans.view']],
   ['/machines', 'Machines', ['devices.view']],
   ['/money', 'Money', ['payments.view', 'wallet.view', 'bi.view']],
+  ['/bills', 'Bills', ['bills.view']],
+  ['/pay', 'Pay', []],
   ['/messages', 'Messages', ['sms.view', 'comm.view']],
   ['/monitoring', 'Monitoring', ['system_health.view', 'sentinel.view']],
   ['/activity', 'Activity', ['audit.view', 'accounts.view', 'schools.view']],
@@ -46,7 +48,7 @@ export default function Gate({ children }) {
       </div>
     );
   }
-  const tabs = TABS.filter(([, , any]) => any.some((p) => me.permissions.includes(p)));
+  const tabs = TABS.filter(([, , any]) => !any.length || any.some((p) => me.permissions.includes(p)));
   return (
     <MeProvider value={me}>
       <div className="space-y-6 p-4 md:p-6">

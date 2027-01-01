@@ -11,6 +11,9 @@ import { encryptSecret, decryptSecret, isEncryptionKeyValid } from '@/lib/encryp
 import { HEADER, fingerprint, newKeyPair, signRequest } from '@/lib/drais-control-sign.js';
 
 const TIMEOUT_MS = 20_000;
+/** MarzPay and the banks are asked while these wait. Just under the route's own limit of 60 seconds. */
+const MONEY_TIMEOUT_MS = 55_000;
+export const MONEY_ROUTES = ['wallet', 'bills', 'pay'];
 
 export class DraisControlError extends Error {
   constructor(message, status, code) { super(message); this.status = status; this.code = code; }
@@ -77,7 +80,7 @@ export async function draisControl({ method = 'GET', path, body, user, ip, id = 
   let res;
   try {
     res = await fetch(url, {
-      method, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS), body: text || undefined,
+      method, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(MONEY_ROUTES.includes(path.split('?')[0]) ? MONEY_TIMEOUT_MS : TIMEOUT_MS), body: text || undefined,
       headers: {
         ...(text ? { 'content-type': 'application/json' } : {}),
         [HEADER]: signRequest(privateKey, { method, path: url.pathname + url.search, body: text, userId: user.id, name: user.name, ip, id }),

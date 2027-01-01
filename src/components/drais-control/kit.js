@@ -54,8 +54,10 @@ export const MeProvider = Me.Provider;
 export function useMe() {
   const me = useContext(Me); const { hasPermission, user } = usePermissions();
   const has = (p) => !!me?.permissions?.includes(p);
-  const mayChange = me?.mode === 'change' && (user?.is_superadmin || hasPermission('drais.control'));
-  return { ...me, has, can: (p) => mayChange && has(p), superAdmin: !!me?.operator?.superAdmin && mayChange };
+  const inJeton = !!user?.is_superadmin || hasPermission('drais.control');
+  const mayChange = ['change', 'money'].includes(me?.mode) && inJeton;
+  const moneyOn = me?.mode === 'money';
+  return { ...me, has, can: (p) => mayChange && has(p), moneyOn, money: (p) => moneyOn && inJeton && has(p), superAdmin: !!me?.operator?.superAdmin && mayChange };
 }
 
 const TONES = {
@@ -64,7 +66,7 @@ const TONES = {
 };
 const TONE_OF = {
   active: 'good', paid: 'good', successful: 'good', completed: 'good', done: 'good', online: 'good', resolved: 'good', in_service: 'good', sent: 'good', healthy: 'good', connected: 'good',
-  suspended: 'bad', expired: 'bad', failed: 'bad', critical: 'bad', high: 'bad', overdue: 'bad', blocked: 'bad', dead: 'bad', stopped: 'bad', locked: 'bad',
+  rejected: 'bad', suspended: 'bad', expired: 'bad', failed: 'bad', critical: 'bad', high: 'bad', overdue: 'bad', blocked: 'bad', dead: 'bad', stopped: 'bad', locked: 'bad',
   trial: 'warn', grace: 'warn', pending: 'warn', review: 'warn', warning: 'warn', medium: 'warn', partial: 'warn', open: 'warn', offline: 'warn', initiated: 'warn', processing: 'warn',
 };
 export const Pill = ({ value, label, tone }) => <span className={`inline-block self-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONES[tone ?? TONE_OF[String(value).toLowerCase()] ?? 'plain']}`}>{label ?? words(value)}</span>;
@@ -125,7 +127,7 @@ export function Rows({ rows, cols, id, empty }) {
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <thead><tr className="border-y border-border bg-muted/40">{cols.map((c, i) => <th key={i} scope="col" className={`px-5 py-2.5 font-medium text-muted-foreground ${c.right ? 'text-right' : 'text-left'}`}>{c.label}</th>)}</tr></thead>
-          <tbody>{rows.map((r) => <tr key={id(r)} className="border-b border-border last:border-0">{cols.map((c, i) => <td key={i} className={`px-5 py-3 align-middle text-foreground ${c.right ? 'text-right tabular-nums' : ''}`}>{c.cell(r)}</td>)}</tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={id(r)} className="border-b border-border last:border-0">{cols.map((c, i) => <td key={i} className={`px-5 py-3 align-middle text-foreground ${c.right ? 'whitespace-nowrap text-right tabular-nums' : ''}`}>{c.cell(r)}</td>)}</tr>)}</tbody>
         </table>
       </div>
       <ul className="divide-y divide-border border-t border-border md:hidden">
