@@ -561,6 +561,21 @@ export async function requirePermission(request, moduleOrPermission, action) {
 }
 
 /**
+ * Require any ONE of several permissions ('module.action'). Same results as
+ * requirePermission; the refusal names the first one.
+ */
+export async function requireAnyPermission(request, permissions) {
+  let first = null;
+  for (const permission of permissions) {
+    const result = await requirePermission(request, permission);
+    if (!(result instanceof NextResponse)) return result;
+    first ??= result;
+    if (result.status !== 403) break; // signed out or no database: asking again changes nothing
+  }
+  return first;
+}
+
+/**
  * Require permission AND hierarchy check for modifying records
  * Use this for update/delete on records that have a created_by field
  *

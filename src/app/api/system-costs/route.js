@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
 
 // GET /api/system-costs?system_id=xxx
 export async function GET(request) {
@@ -41,8 +40,9 @@ export async function GET(request) {
 // POST /api/system-costs
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, ['systems.manage', 'finance.create']);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const body = await request.json();
     const { system_id, cost_type, amount, currency, cost_date, description, notes } = body;
@@ -71,8 +71,8 @@ export async function POST(request) {
 // DELETE /api/system-costs?id=xxx
 export async function DELETE(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, ['systems.manage', 'finance.create']);
+    if (perm instanceof NextResponse) return perm;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });

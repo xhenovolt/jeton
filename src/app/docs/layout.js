@@ -2,6 +2,7 @@
  * Public Documentation Layout
  * No authentication required — publicly accessible at /docs/*
  */
+import { JetonIcon } from '@/components/Logo';
 import Link from 'next/link';
 
 export const metadata = {
@@ -16,7 +17,7 @@ export default function DocsLayout({ children }) {
       <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-6">
-            <Link href="/" className="text-xl font-bold text-primary">Jeton</Link>
+            <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary"><JetonIcon size={28} />Jeton</Link>
             <span className="text-muted-foreground text-sm">/</span>
             <Link href="/docs" className="text-sm font-medium text-foreground hover:text-primary transition">Docs</Link>
           </div>

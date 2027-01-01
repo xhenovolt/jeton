@@ -87,6 +87,7 @@ const PermissionContext = createContext({
   hasAnyPermission: () => false,
   hasModuleAccess: () => false,
   refreshPermissions: () => {},
+  adopt: null,
 });
 
 /**
@@ -133,6 +134,33 @@ export function PermissionProvider({ children, initialUser = null }) {
   // Handle for the pending auto-retry, so it can be cancelled on unmount and
   // replaced rather than stacking timers.
   const retryTimer = useRef(null);
+
+  // Every answer about who is signed in replaces the ones asked for before it.
+  const asked = useRef(0);
+
+  // The sidebar, top bar and mobile menus live in the root layout, outside the
+  // provider that /app/layout.js seeds. Their own provider was told "nobody"
+  // on /login and, since the root layout stays mounted across navigation, never
+  // asked again: after a first sign-in the menus stayed empty until a reload.
+  // The seeded provider therefore hands its user up, before the first paint.
+  const outer = useContext(PermissionContext);
+  const adopt = useCallback((user) => {
+    asked.current += 1; // an older "signed out" answer still on its way no longer counts
+    if (retryTimer.current) clearTimeout(retryTimer.current);
+    setState(prev => ({
+      ...prev,
+      user,
+      permissions: user.permissions || [],
+      hierarchyLevel: user.hierarchy_level ?? 5,
+      pendingApprovals: user.pending_approvals ?? 0,
+      loading: false,
+      warmingUp: false,
+      unavailable: false,
+    }));
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    if (state.user) outer.adopt?.(state.user);
+  }, [state.user, outer.adopt]);
 
   // Cache hydration runs after commit but before paint on the client.
   // If a cached user exists, swap it in synchronously and mark loading
@@ -186,8 +214,11 @@ export function PermissionProvider({ children, initialUser = null }) {
     const scheduleRetry = (n) => {
       retryTimer.current = setTimeout(() => loadPermissions(n + 1), delayFor(n));
     };
+    const mine = ++asked.current;
+    const outdated = () => mine !== asked.current;
     try {
       const res = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
+      if (outdated()) return;
 
       // 401 is a real answer: the session is dead. Stop, and flush the cache
       // so a signed-out user is not shown a stale menu.
@@ -217,6 +248,7 @@ export function PermissionProvider({ children, initialUser = null }) {
       }
 
       const data = await res.json();
+      if (outdated()) return;
       const user = data.user;
       writeCache(user);
       setState({
@@ -230,6 +262,7 @@ export function PermissionProvider({ children, initialUser = null }) {
         unavailable: false,
       });
     } catch {
+      if (outdated()) return;
       // Offline or a network stumble. Keep cached state and keep retrying;
       // the connection will come back.
       setState(prev => ({ ...prev, warmingUp: true, attempts: attempt }));
@@ -283,6 +316,7 @@ export function PermissionProvider({ children, initialUser = null }) {
     hasAnyPermission,
     hasModuleAccess,
     refreshPermissions: loadPermissions,
+    adopt,
   };
 
   return (

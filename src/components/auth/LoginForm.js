@@ -67,7 +67,7 @@ export default function LoginForm() {
       // is how a superadmin login could show "User · Limited Access" and look
       // fixed only after a reload. Clearing it here means the first paint is a
       // skeleton rather than someone else's access level.
-      try { window.localStorage.removeItem('jeton.auth.v1'); } catch { /* ignore */ }
+      try { window.localStorage.removeItem('jeton.auth.v1'); window.sessionStorage.removeItem('jeton_splash_shown'); } catch { /* ignore */ }
 
       // Redirect to forced password reset if flagged
       if (data.requirePasswordReset) {
@@ -141,7 +141,7 @@ export default function LoginForm() {
 
       // Same reason as the password path: never paint the previous account's
       // permissions after a different user signs in.
-      try { window.localStorage.removeItem('jeton.auth.v1'); } catch { /* ignore */ }
+      try { window.localStorage.removeItem('jeton.auth.v1'); window.sessionStorage.removeItem('jeton_splash_shown'); } catch { /* ignore */ }
 
       router.push('/app/dashboard');
     } catch {

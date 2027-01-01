@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
 
 // GET /api/capital-allocation — Get rules and current allocation state
@@ -68,8 +67,8 @@ export async function POST(request) {
 // PUT /api/capital-allocation — Update rule
 export async function PUT(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requirePermission(request, 'finance.create');
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { id, rule_name, percentage, category, is_active, description } = body;

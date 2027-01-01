@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission, buildDataScopeFilter } from '@/lib/permissions.js';
+import { requirePermission, buildDataScopeFilter, requireAnyPermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
 
 // GET /api/expenses (data-scope enforced)
@@ -73,8 +72,9 @@ export async function GET(request) {
 // POST /api/expenses - Create expense WITH automatic ledger entry
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, ['expenses.create', 'finance.create']);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const body = await request.json();
     const { account_id, amount, currency, category, subcategory, vendor, description, expense_date, receipt_url, is_recurring, recurrence_interval, budget_id, tags, notes } = body;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { MobileDrawer } from '@/components/layout/MobileDrawer';
@@ -9,12 +9,8 @@ import { useHeartbeat } from '@/lib/use-heartbeat';
 import SplashScreen from '@/components/SplashScreen';
 import { initializeErrorLogger } from '@/lib/error-logger';
 
-const mockUser = {
-  name: 'Admin User',
-  email: 'admin@jeton.ai',
-  role: 'Administrator',
-  avatar: '👤',
-};
+// Before the browser paints, so the dashboard never flashes ahead of the splash.
+const useBeforePaint = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export default function LayoutClient({ children }) {
   useHeartbeat(); // Send heartbeat pings every tab is active
@@ -28,12 +24,14 @@ export default function LayoutClient({ children }) {
     initializeErrorLogger();
   }, []);
 
-  // Show splash screen once per session on /app routes
-  useEffect(() => {
-    if (pathname.startsWith('/app') && !sessionStorage.getItem('jeton_splash_shown')) {
-      setShowSplash(true);
-    }
-  }, []);
+  // Show splash screen once per session on /app routes.
+  // This layout stays mounted from /login into the app, so it has to look again
+  // on arrival: checking only on mount showed the splash after a reload, never
+  // after signing in.
+  const inApp = pathname.startsWith('/app');
+  useBeforePaint(() => {
+    if (inApp && !sessionStorage.getItem('jeton_splash_shown')) setShowSplash(true);
+  }, [inApp]);
 
   const handleSplashFinished = useCallback(() => {
     setShowSplash(false);
@@ -116,7 +114,6 @@ export default function LayoutClient({ children }) {
         <MobileDrawer 
           isOpen={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          user={mockUser}
         />
       )}
     </>

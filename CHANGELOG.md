@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.3.1 — 2027-01-01 — splash and full menu straight after signing in, no refresh needed; one official icon everywhere; changing money records needs a permission; the phone menu shows the person who is really signed in
+
 ## 1.3.0 — 2027-01-01 — withdrawals, limits, approved accounts, bills, airtime and staff pay from Jeton, once a DRAIS super admin allows money; DRAIS checks the password, limits and repeats
 
 ## 1.2.0 — 2027-01-01 — DRAIS can be run from Jeton: schools, plans, machines, payments, messages, monitoring and activity, with each person's own DRAIS permissions

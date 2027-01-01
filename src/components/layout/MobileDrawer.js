@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronDown, LogOut } from 'lucide-react';
 import { menuItems as configMenuItems } from '@/lib/navigation-config';
 import { filterMenuByPermissions } from '@/lib/nav-permissions';
+import { JetonIcon } from '@/components/Logo';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 
 /**
@@ -21,7 +22,7 @@ import { usePermissions } from '@/components/providers/PermissionProvider';
  * - Active route highlighting
  * - User profile section
  */
-export function MobileDrawer({ isOpen, onClose, user }) {
+export function MobileDrawer({ isOpen, onClose }) {
   const pathname = usePathname();
   const drawerRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -140,9 +141,12 @@ export function MobileDrawer({ isOpen, onClose, user }) {
       >
         {/* Header with Close Button */}
         <div className="flex items-center justify-between p-6 border-b border-border sticky top-0 bg-background z-10">
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            Jeton
-          </h1>
+          <div className="flex items-center gap-2">
+            <JetonIcon size={32} />
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              Jeton
+            </h1>
+          </div>
           <button
             ref={closeButtonRef}
             onClick={onClose}
@@ -163,17 +167,17 @@ export function MobileDrawer({ isOpen, onClose, user }) {
         >
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-600/20 text-lg font-semibold">
-              {user.avatar}
+              {(permUser?.name || permUser?.email || '?').slice(0, 1).toUpperCase()}
             </div>
             <div>
               <p className="font-semibold text-foreground text-sm">
-                {user.name}
+                {permUser?.name || permUser?.full_name || permUser?.email || ''}
               </p>
               <p className="text-xs text-muted-foreground">
-                {user.email}
+                {permUser?.email || ''}
               </p>
               <p className="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">
-                {user.role}
+                {permUser?.role || ''}
               </p>
             </div>
           </div>

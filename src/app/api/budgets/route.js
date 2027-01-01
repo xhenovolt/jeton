@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
 
 // GET /api/budgets
 export async function GET(request) {
@@ -19,8 +18,9 @@ export async function GET(request) {
 // POST /api/budgets
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, ['budgets.create', 'finance.create']);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
     const body = await request.json();
     const { name, category, amount, currency, period, start_date, end_date, alert_threshold, notes } = body;
     if (!name || !category || !amount || !period || !start_date || !end_date) {

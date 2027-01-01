@@ -1,62 +1,13 @@
 /**
- * Jeton Logo Component
- * Used in Navbar and Sidebar
+ * The Jeton icon: the official artwork (public/Jeton.png) trimmed to its edges,
+ * so it fills the size it is given. Every icon file comes from that picture;
+ * see scripts/make-icons.py.
  */
+import Image from 'next/image';
 
 export function JetonIcon({ size = 32 }) {
   const px = typeof size === 'number' ? size : 32;
-  return (
-    <svg
-      width={px}
-      height={px}
-      viewBox="0 0 100 125"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <linearGradient id="jeton-logo-grad" x1="50" y1="0" x2="50" y2="125" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#46DC88" />
-          <stop offset="100%" stopColor="#0A5D40" />
-        </linearGradient>
-      </defs>
-
-      {/* Left leaf */}
-      <path
-        d="M54 42 C40 30 24 18 26 8 C36 12 50 28 54 42Z"
-        stroke="url(#jeton-logo-grad)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Center leaf (tallest) */}
-      <path
-        d="M54 42 C49 26 51 12 54 4 C57 12 59 26 54 42Z"
-        stroke="url(#jeton-logo-grad)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Right leaf */}
-      <path
-        d="M54 42 C68 30 76 18 74 8 C64 12 58 28 54 42Z"
-        stroke="url(#jeton-logo-grad)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* J body */}
-      <path
-        d="M54 40 L54 88 C54 106 44 116 30 116 C18 116 15 106 16 100"
-        stroke="url(#jeton-logo-grad)"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+  return <Image src="/icons/jeton-mark.png" alt="" width={px} height={px} priority className="shrink-0" />;
 }
 
 export function JetonLogo({ size = 'sm' }) {

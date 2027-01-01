@@ -1,5 +1,6 @@
 'use client';
 
+import { JetonIcon } from '@/components/Logo';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -26,7 +27,7 @@ export default function Home() {
       {/* Navigation */}
       <nav className="fixed top-0 w-full bg-background/80 backdrop-blur-md border-b border-border z-50">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-          <div className="text-2xl font-bold text-primary">Jeton</div>
+          <div className="flex items-center gap-2 text-2xl font-bold text-primary"><JetonIcon size={32} />Jeton</div>
           <div className="flex items-center gap-3">
             <Link href="/docs" className="px-4 py-2 text-foreground hover:text-primary transition text-sm">Docs</Link>
             {authLoading ? (
