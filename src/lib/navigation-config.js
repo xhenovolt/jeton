@@ -41,6 +41,7 @@ import {
   BookMarked,
   Bell,
   MessageCircle,
+  MessageSquareText,
   CreditCard,
   Tag,
   Grid3X3,
@@ -90,6 +91,13 @@ export const menuItems = [
     icon: MessageCircle,
     category: 'primary',
     permission: 'communication.view',
+  },
+  {
+    label: 'SMS',
+    href: '/app/sms',
+    icon: MessageSquareText,
+    category: 'primary',
+    permission: 'sms.view',
   },
 
   // === SYSTEMS (core IP) ===

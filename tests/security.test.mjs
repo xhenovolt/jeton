@@ -22,6 +22,7 @@ const OPEN = {
   'auth/passkeys/authenticate': 'signing in',
   'finance/marzpay/webhook': 'MarzPay calls it; checks with MarzPay before acting',
   'drais/webhook': 'DRAIS calls it; signature checked',
+  'sms/egosms/[token]': 'EgoSMS calls it with delivery reports; secret address checked',
   'pricing/system/[system]': 'public price list',
   'documents/verify': 'public document check, by secret token',
   'profile/avatars': 'fixed list of pictures',
