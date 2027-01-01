@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db.js';
+import { query, withTransaction } from '@/lib/db.js';
 import { requirePermission, buildDataScopeFilter, requireAnyPermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
 
@@ -83,7 +83,9 @@ export async function POST(request) {
       return NextResponse.json({ success: false, error: 'account_id, amount, category, and description are required' }, { status: 400 });
     }
 
-    const expResult = await query(
+    // Saved together or not at all, so an expense can never be missing from the accounts.
+    const expense = await withTransaction(async (tx) => {
+    const expResult = await tx(
       `INSERT INTO expenses (account_id, amount, currency, category, subcategory, vendor, description, expense_date, receipt_url, is_recurring, recurrence_interval, status, budget_id, tags, notes, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'recorded',$12,$13,$14,$15) RETURNING *`,
       [account_id, amount, currency||'UGX', category, subcategory||null, vendor||null, description,
@@ -94,7 +96,7 @@ export async function POST(request) {
     const expense = expResult.rows[0];
 
     // Create ledger entry (DEBIT from account - negative amount)
-    const ledgerResult = await query(
+    const ledgerResult = await tx(
       `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by)
        VALUES ($1,$2,$3,'expense',$4,$5,$6,$7,$8) RETURNING id`,
       [account_id, -Math.abs(amount), currency||'UGX', expense.id,
@@ -102,8 +104,10 @@ export async function POST(request) {
        category, expense_date||new Date().toISOString().split('T')[0], auth.userId]
     );
 
-    await query(`UPDATE expenses SET ledger_entry_id = $1 WHERE id = $2`, [ledgerResult.rows[0].id, expense.id]);
+    await tx(`UPDATE expenses SET ledger_entry_id = $1 WHERE id = $2`, [ledgerResult.rows[0].id, expense.id]);
     expense.ledger_entry_id = ledgerResult.rows[0].id;
+    return expense;
+    });
 
     await query(`INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details) VALUES ($1,$2,$3,$4,$5)`,
       [auth.userId, 'CREATE', 'expense', expense.id, JSON.stringify({ category, amount, vendor })]);

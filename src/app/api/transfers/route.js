@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db.js';
+import { query, withTransaction } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
 import { requirePermission } from '@/lib/permissions.js';
@@ -46,7 +46,12 @@ export async function POST(request) {
     const fromAcct = await query(`SELECT name FROM accounts WHERE id = $1`, [from_account_id]);
     const toAcct = await query(`SELECT name FROM accounts WHERE id = $1`, [to_account_id]);
 
-    const transferResult = await query(
+    const fromName = fromAcct.rows[0]?.name || 'Unknown';
+    const toName = toAcct.rows[0]?.name || 'Unknown';
+
+    // Saved together or not at all: money must never leave one account without reaching the other.
+    const transfer = await withTransaction(async (tx) => {
+    const transferResult = await tx(
       `INSERT INTO transfers (from_account_id, to_account_id, amount, currency, to_amount, to_currency, exchange_rate, description, reference, transfer_date, status, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'completed',$11) RETURNING *`,
       [from_account_id, to_account_id, amount, currency||'UGX', to_amount||null, to_currency||null,
@@ -54,11 +59,9 @@ export async function POST(request) {
     );
 
     const transfer = transferResult.rows[0];
-    const fromName = fromAcct.rows[0]?.name || 'Unknown';
-    const toName = toAcct.rows[0]?.name || 'Unknown';
 
     // Create DEBIT ledger entry (money out of from_account)
-    const debitResult = await query(
+    const debitResult = await tx(
       `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by)
        VALUES ($1,$2,$3,'transfer_out',$4,$5,'transfer',$6,$7) RETURNING id`,
       [from_account_id, -Math.abs(amount), currency||'UGX', transfer.id,
@@ -68,7 +71,7 @@ export async function POST(request) {
     // Create CREDIT ledger entry (money into to_account)
     const creditAmount = to_amount || amount;
     const creditCurrency = to_currency || currency || 'UGX';
-    const creditResult = await query(
+    const creditResult = await tx(
       `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by)
        VALUES ($1,$2,$3,'transfer_in',$4,$5,'transfer',$6,$7) RETURNING id`,
       [to_account_id, Math.abs(creditAmount), creditCurrency, transfer.id,
@@ -76,8 +79,10 @@ export async function POST(request) {
     );
 
     // Link ledger entries back to transfer
-    await query(`UPDATE transfers SET ledger_debit_id = $1, ledger_credit_id = $2 WHERE id = $3`,
+    await tx(`UPDATE transfers SET ledger_debit_id = $1, ledger_credit_id = $2 WHERE id = $3`,
       [debitResult.rows[0].id, creditResult.rows[0].id, transfer.id]);
+    return transfer;
+    });
 
     dispatch('transfer_completed', { entityType: 'transfer', entityId: transfer.id, description: `Transfer: ${currency || 'UGX'} ${Number(amount).toLocaleString()} from ${fromName} to ${toName}`, metadata: { amount, currency: currency || 'UGX', from: fromName, to: toName }, actorId: auth.userId }).catch(() => {});
 

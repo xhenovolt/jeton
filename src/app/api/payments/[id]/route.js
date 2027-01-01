@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db.js';
+import { query, withTransaction } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
 
@@ -34,7 +34,28 @@ export async function PUT(request, { params }) {
     if (updates.length === 0) return NextResponse.json({ success: false, error: 'No fields to update' }, { status: 400 });
     if (body.status === 'completed') updates.push(`received_at = NOW()`);
     values.push(id);
-    const result = await query(`UPDATE payments SET ${updates.join(', ')} WHERE id = $${values.length} RETURNING *`, values);
+    // The money follows the status: completed puts it in the account, anything else takes it out again.
+    const result = await withTransaction(async (tx) => {
+      const before = (await tx(`SELECT status FROM payments WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      const saved = await tx(`UPDATE payments SET ${updates.join(', ')} WHERE id = $${values.length} RETURNING *, payment_date::text AS day`, values);
+      const p = saved.rows[0];
+      if (!p) return saved;
+      const line = (amount, type, text, day) => tx(
+        `INSERT INTO ledger (account_id, amount, currency, original_currency, exchange_rate, source_type, source_id, description, category, entry_date, created_by)
+         SELECT $1, $2, 'UGX', $3, $4, $5, $6, $7 || COALESCE(d.title, 'a deal'), 'revenue', $8, $9 FROM (SELECT 1) one LEFT JOIN deals d ON d.id = $10 RETURNING id`,
+        [p.account_id, amount, p.original_currency || p.currency, p.exchange_rate || 1, type, p.id, text, day, auth.userId, p.deal_id]);
+      const ugx = Number(p.amount_ugx ?? p.amount);
+      if (p.status === 'completed' && !p.ledger_entry_id) {
+        const entry = (await line(ugx, 'payment', 'Payment for ', p.day)).rows[0].id;
+        await tx(`UPDATE payments SET ledger_entry_id = $1 WHERE id = $2`, [entry, id]);
+        p.ledger_entry_id = entry;
+      } else if (before.status === 'completed' && p.status !== 'completed' && p.ledger_entry_id) {
+        await line(-ugx, 'refund', `Payment no longer completed (${p.status}): `, new Date().toISOString().split('T')[0]);
+        await tx(`UPDATE payments SET ledger_entry_id = NULL WHERE id = $1`, [id]);
+        p.ledger_entry_id = null;
+      }
+      return saved;
+    });
     if (!result.rows[0]) return NextResponse.json({ success: false, error: 'Payment not found' }, { status: 404 });
     return NextResponse.json({ success: true, data: result.rows[0] });
   } catch (error) {

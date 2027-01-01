@@ -1,0 +1,59 @@
+/**
+ * The company's books. Reading needs finance.view, every change finance.manage; opening a closed
+ * month again needs a super admin.
+ */
+import { NextResponse } from 'next/server';
+import { requirePermission } from '@/lib/permissions.js';
+import * as books from '@/lib/books/service.js';
+
+const answer = (data, status = 200) => NextResponse.json(data, { status, headers: { 'cache-control': 'no-store' } });
+const failed = (e) => {
+  if (e instanceof books.BooksError) return answer({ error: e.message }, 400);
+  // P0001 is a rule the database itself keeps; its text is written for people.
+  if (e?.code === 'P0001') return answer({ error: e.message }, 409);
+  console.error('[books]', e?.message);
+  return answer({ error: 'The books could not be reached. Nothing was changed. Try again.' }, 500);
+};
+
+const READ = {
+  state: async (q) => {
+    const settings = await books.settings();
+    return settings ? { settings } : { settings: null, balances: await books.balancesBefore(q.start ?? '2027-01-01') };
+  },
+  opening: async () => { const s = await books.settings(); return { settings: s, balances: await books.openingNow() }; },
+  report: async (q, s) => books.report(s, q),
+  entries: async (q) => books.entries(q),
+  check: async (q, s, done) => books.toCheck(s, done),
+  accounts: async () => ({ accounts: await books.accounts(), categories: await books.categories() }),
+};
+const CHANGE = {
+  open: books.openBooks, close: books.closeMonth, account: books.saveAccount, category: books.saveCategory,
+  entry: books.writeEntry, move: books.moveEntry, undo: books.undoEntry, spread: books.spreadEntry,
+};
+
+export async function GET(request, { params }) {
+  const perm = await requirePermission(request, 'finance.view');
+  if (perm instanceof NextResponse) return perm;
+  const { what } = await params; const q = Object.fromEntries(new URL(request.url).searchParams);
+  if (!Object.hasOwn(READ, what)) return answer({ error: 'Not found' }, 404);
+  try {
+    if (what === 'state') return answer(await READ.state(q));
+    const done = await books.sync();
+    if (!done) return answer({ error: 'The books are not open yet.' }, 409);
+    return answer(await READ[what](q, await books.settings(), done));
+  } catch (e) { return failed(e); }
+}
+
+export async function POST(request, { params }) {
+  const perm = await requirePermission(request, 'finance.manage');
+  if (perm instanceof NextResponse) return perm;
+  const { what } = await params;
+  if (!Object.hasOwn(CHANGE, what)) return answer({ error: 'Not found' }, 404);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return answer({ error: 'Nothing was sent.' }, 400);
+  if (what === 'close' && body.again && perm.auth.role !== 'superadmin') return answer({ error: 'Only a super admin can open a closed month again.' }, 403);
+  try {
+    if (what !== 'open' && !(await books.settings())) return answer({ error: 'The books are not open yet.' }, 409);
+    return answer({ ok: true, id: (await CHANGE[what](body, perm.auth.userId)) ?? undefined });
+  } catch (e) { return failed(e); }
+}

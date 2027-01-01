@@ -160,7 +160,7 @@ export const Pages = ({ page, pages, total, onPage }) => pages > 1 && (
 /**
  * Asks before a change, with whatever has to be filled in. Give `ask`:
  *   { title, text, button, danger, path, method, fields: [{ name, label, type, options, value, required, help, min, max }],
- *     body(values), done: 'text' | (answer) => node }
+ *     body(values), send (another way to send it than to DRAIS), done: 'text' | (answer) => node }
  * A node from done() stays on screen until closed (for a temporary password).
  */
 export function Ask({ ask, onClose, onDone }) {
@@ -171,7 +171,7 @@ export function Ask({ ask, onClose, onDone }) {
   const go = async (e) => {
     e.preventDefault(); setBusy(true); setError(null);
     try {
-      const answer = await changeDrais(ask.path, ask.body ? ask.body(values) : {}, ask.method);
+      const answer = await (ask.send ?? changeDrais)(ask.path, ask.body ? ask.body(values) : {}, ask.method);
       const said = typeof ask.done === 'function' ? ask.done(answer) : ask.done;
       onDone?.(answer);
       if (typeof said === 'string') { showToast(said, 'success'); onClose(); } else setShown(said);

@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.4.0 — 2027-01-01 — proper double-entry books under Finance: income statement, balance sheet, trial balance, journal, months that can be closed, income spread over the months it pays for; dashboard income no longer counts transfers; payments, expenses and transfers are saved whole or not at all
+
 ## 1.3.1 — 2027-01-01 — splash and full menu straight after signing in, no refresh needed; one official icon everywhere; changing money records needs a permission; the phone menu shows the person who is really signed in
 
 ## 1.3.0 — 2027-01-01 — withdrawals, limits, approved accounts, bills, airtime and staff pay from Jeton, once a DRAIS super admin allows money; DRAIS checks the password, limits and repeats

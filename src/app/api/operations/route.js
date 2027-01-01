@@ -278,7 +278,7 @@ export async function DELETE(request) {
           const entry = ledger.rows[0];
           await query(
             `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by)
-             VALUES ($1,$2,$3,'reversal',$4,$5,'operations',CURRENT_DATE,$6)`,
+             VALUES ($1,$2,$3,'adjustment',$4,$5,'operations',CURRENT_DATE,$6)`,
             [entry.account_id, Math.abs(parseFloat(entry.amount)), entry.currency,
              id, `Reversal: ${op.rows[0].title}`, auth.userId]
           );

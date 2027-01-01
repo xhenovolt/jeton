@@ -30,7 +30,7 @@ export default function FinancePage() {
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Chart of Accounts</h2>
           <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-            Your chart of accounts is the backbone of your financial records. Every transaction is assigned to at least two accounts (debit and credit). Jeton creates default accounts when you set up your workspace — you can add custom ones at any time.
+            Your chart of accounts is the backbone of your financial records. Every transaction is assigned to at least two accounts (debit and credit). Jeton creates the accounts when the books are opened, and you can add your own at any time.
           </p>
           <div className="border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">
@@ -54,6 +54,18 @@ export default function FinancePage() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">The Books</h2>
+          <ol className="space-y-3 text-sm text-muted-foreground">
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">1.</span>Go to <strong className="text-foreground">Finance → Books</strong>, compare each opening balance with the bank statement or the phone, and press Open the books</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">2.</span>Record payments, expenses and transfers as before. They go into the books by themselves</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">3.</span>Look at To check now and then. It lists money that Jeton cannot place and accounts that do not agree</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">4.</span>When a customer pays for many months, find the payment in the Journal and press Spread over months</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">5.</span>Close each month when it is finished. A record added later for that month then counts on the first open day</li>
+          </ol>
+          <p className="mt-4 text-sm text-muted-foreground leading-relaxed">Entries are never changed or deleted. A mistake is corrected with an equal and opposite entry. The books do not yet work out depreciation, tax, or changes in the value of foreign money you hold.</p>
         </section>
 
         <section>

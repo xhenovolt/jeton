@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
+import { financialSummary, monthlyFinancials } from '@/lib/finance-summary.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
 
@@ -18,9 +19,9 @@ export async function GET(request) {
     if (type === 'overview' || type === 'all') {
       // Financial overview
       const [financial, accounts, monthly, pipeline, clients, budgets] = await Promise.all([
-        query(`SELECT * FROM v_financial_summary`),
+        financialSummary(),
         query(`SELECT * FROM v_account_balances WHERE is_active = true ORDER BY balance DESC`),
-        query(`SELECT * FROM v_monthly_financials LIMIT 12`),
+        monthlyFinancials(),
         query(`SELECT * FROM v_prospect_pipeline`),
         query(`SELECT * FROM v_client_summary ORDER BY total_paid DESC LIMIT 10`),
         query(`SELECT * FROM v_budget_utilization WHERE is_active = true`),

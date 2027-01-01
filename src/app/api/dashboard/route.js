@@ -1,3 +1,4 @@
+import { financialSummary, monthlyFinancials } from '@/lib/finance-summary.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission, buildDataScopeFilter } from '@/lib/permissions.js';
@@ -94,7 +95,7 @@ function rethrowIfDbDown(error) {
 
 async function widgetFinancialSummary() {
   try {
-    const { rows } = await query(`SELECT * FROM v_financial_summary`);
+    const { rows } = await financialSummary();
     return rows[0] || { total_income: 0, total_expenses: 0, net_position: 0 };
   } catch (e) { rethrowIfDbDown(e); return { total_income: 0, total_expenses: 0, net_position: 0 }; }
 }
@@ -210,7 +211,7 @@ async function widgetRecentActivity({ userId, dataScope }) {
 
 async function widgetMonthlyFinancials() {
   try {
-    const { rows } = await query(`SELECT * FROM v_monthly_financials LIMIT 12`);
+    const { rows } = await monthlyFinancials();
     return rows;
   } catch (e) { rethrowIfDbDown(e); return []; }
 }

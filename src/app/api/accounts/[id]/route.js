@@ -81,7 +81,7 @@ export async function PATCH(request, { params }) {
 
       const entry = await query(
         `INSERT INTO ledger (account_id, amount, currency, source_type, description, category, entry_date, created_by, metadata)
-         VALUES ($1, $2, $3, 'manual_adjustment', $4, 'adjustment', $5::date, $6, $7) RETURNING *`,
+         VALUES ($1, $2, $3, 'adjustment', $4, 'adjustment', $5::date, $6, $7) RETURNING *`,
         [
           id,
           parseFloat(amount),

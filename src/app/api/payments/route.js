@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { query } from '@/lib/db.js';
+import { query, withTransaction } from '@/lib/db.js';
 import { requirePermission, buildDataScopeFilter } from '@/lib/permissions.js';
 import { Events } from '@/lib/events.js';
 import { dispatch } from '@/lib/system-events.js';
@@ -95,15 +95,17 @@ export async function POST(request) {
         if (rateResult.rows.length > 0) {
           actual_exchange_rate = parseFloat(rateResult.rows[0].rate);
         } else {
-          // Default fallback rate (1:1 if not found - app should warn user)
-          actual_exchange_rate = 1.0;
+          // Never guess: a dollar counted as one shilling would be wrong in every report.
+          return NextResponse.json({ success: false, error: `There is no exchange rate for ${paymentCurrency}. Add one under Settings, or type the rate for this payment.` }, { status: 400 });
         }
       }
       amount_ugx = original_amount * actual_exchange_rate;
     }
 
     // Create payment with all multi-currency fields
-    const payResult = await query(
+    // Saved together or not at all, so a payment can never be missing from the accounts.
+    const payment = await withTransaction(async (tx) => {
+    const payResult = await tx(
       `INSERT INTO payments 
        (deal_id, account_id, amount, currency, original_amount, original_currency, 
         exchange_rate, amount_ugx, method, reference, status, payment_date, notes, 
@@ -125,7 +127,7 @@ export async function POST(request) {
 
     // If completed, create ledger entry (CREDIT to account)
     if (paymentStatus === 'completed') {
-      const ledgerResult = await query(
+      const ledgerResult = await tx(
         `INSERT INTO ledger 
          (account_id, amount, currency, original_amount, original_currency, exchange_rate,
           source_type, source_id, description, category, entry_date, created_by)
@@ -140,9 +142,11 @@ export async function POST(request) {
         ]
       );
       // Link ledger entry back to payment
-      await query(`UPDATE payments SET ledger_entry_id = $1 WHERE id = $2`, [ledgerResult.rows[0].id, payment.id]);
+      await tx(`UPDATE payments SET ledger_entry_id = $1 WHERE id = $2`, [ledgerResult.rows[0].id, payment.id]);
       payment.ledger_entry_id = ledgerResult.rows[0].id;
     }
+    return payment;
+    });
 
     // Auto-compute deal status based on total completed payments
     if (paymentStatus === 'completed') {
