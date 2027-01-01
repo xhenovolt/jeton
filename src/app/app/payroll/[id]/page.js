@@ -8,6 +8,7 @@ import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/button';
 import { Ask, day, field, Head, Loaded, Panel, Pill, Problem, Rows, sendJson, Stat, Stats, ugx, useLoad } from '@/components/drais-control/kit';
 import { date, Extras, label, link, money, paidFields, PAY, saveCsv, SlipButton } from '@/components/payroll/parts';
+import { SendDialog, Sends, useSending } from '@/components/payroll/sends';
 import { useToast } from '@/components/ui/Toast';
 import { monthName, PAY_WAYS } from '@/lib/payroll/rules';
 
@@ -26,13 +27,16 @@ function Run({ d, load, ask }) {
   const { run, may } = d; const draft = run.state === 'draft'; const router = useRouter(); const [edit, setEdit] = useState(null); const [picked, setPicked] = useState([]);
   const url = `/api/payroll/runs/${run.id}`; const act = (action, more) => ({ body: (v) => ({ action, ...v }), send: (_, b) => sendJson(url, b), ...more });
   const sum = (k) => run.lines.reduce((n, l) => n + l[k], 0); const name = monthName(run.month);
-  const ids = picked.filter((x) => run.lines.some((l) => l.id === x && l.pay_state !== 'paid')); const open = run.lines.filter((l) => l.pay_state !== 'paid'); const chosen = run.lines.filter((l) => ids.includes(l.id)); const total = chosen.reduce((n, l) => n + l.net, 0); const sent = chosen.length > 0 && chosen.every((l) => l.pay_state === 'sent');
+  const ids = picked.filter((x) => run.lines.some((l) => l.id === x && l.pay_state !== 'paid') && !d.sends.some((s) => s.line_id === x && ['queued', 'asked', 'sent', 'review'].includes(s.state))); const open = run.lines.filter((l) => l.pay_state !== 'paid'); const chosen = run.lines.filter((l) => ids.includes(l.id)); const total = chosen.reduce((n, l) => n + l.net, 0); const sent = chosen.length > 0 && chosen.every((l) => l.pay_state === 'sent');
   const who = `${chosen.length} ${chosen.length === 1 ? 'person' : 'people'}, UGX ${money(total)}`; const clear = (text) => () => { setPicked([]); return text; };
+  const sending = useSending(run.id, d.sends, load.reload, may.send); const [dialog, setDialog] = useState(null); const marz = d.wallets.length > 0;
+  // What MarzPay is busy with is settled by MarzPay, so it cannot be ticked.
+  const busy = new Set(d.sends.filter((s) => ['queued', 'asked', 'sent', 'review'].includes(s.state)).map((s) => s.line_id)); const free = open.filter((l) => !busy.has(l.id));
   const blocked = d.run.settings.twoPeople && d.mine;
   const lists = [['pay', 'Payment list', () => [['Name', 'Paid by', 'Bank or network', 'Number', 'Amount (UGX)', 'Status'], ...run.lines.map((l) => [l.name, PAY_WAYS[l.person.payWay] ?? '', l.person.payName, l.person.payNumber, l.net, PAY[l.pay_state][0]])]],
     ['paye', 'PAYE list', () => [['Name', 'TIN', 'Taxed pay', 'PAYE'], ...run.lines.filter((l) => l.paye).map((l) => [l.name, l.person.tin, l.counted, l.paye])]],
     ['nssf', 'NSSF list', () => [['Name', 'NSSF number', 'Pay', 'From the worker', 'From the company', 'Total'], ...run.lines.filter((l) => l.nssf_company || l.nssf_worker).map((l) => [l.name, l.person.nssfNumber, l.counted, l.nssf_worker, l.nssf_company, l.nssf_worker + l.nssf_company])]]];
-  const pick = (l) => <input type="checkbox" aria-label={`Choose ${l.name}`} checked={ids.includes(l.id)} disabled={l.pay_state === 'paid'} onChange={(e) => setPicked(e.target.checked ? [...ids, l.id] : ids.filter((x) => x !== l.id))} className="mr-3 h-4 w-4 align-middle" />;
+  const pick = (l) => <input type="checkbox" aria-label={`Choose ${l.name}`} checked={ids.includes(l.id)} disabled={l.pay_state === 'paid' || busy.has(l.id)} onChange={(e) => setPicked(e.target.checked ? [...ids, l.id] : ids.filter((x) => x !== l.id))} className="mr-3 h-4 w-4 align-middle" />;
   return (
     <>
       <Head title={`Salaries for ${name}`} note={draft ? 'Draft. Nothing is counted or paid until it is approved.' : `Approved${run.approvedBy ? ` by ${run.approvedBy}` : ''} on ${day(run.approvedAt)}.`} load={load}>
@@ -49,19 +53,22 @@ function Run({ d, load, ask }) {
       {draft && run.wrong.map((w) => <Problem key={w} error={{ message: w }} />)}
       <Stats><Stat label="Earned" value={ugx(sum('gross'))} /><Stat label="Take-home" value={ugx(sum('net'))} note={!draft && open.length ? `UGX ${money(open.reduce((n, l) => n + l.net, 0))} still to pay` : null} /><Stat label="PAYE and NSSF" value={ugx(sum('paye') + sum('nssf_worker') + sum('nssf_company') + sum('lst'))} /><Stat label="Cost to the company" value={ugx(sum('gross') - sum('taken') + sum('nssf_company'))} /></Stats>
 
-      {!draft && may.pay && open.length > 0 && (
-        <Panel title={chosen.length ? who : 'Who has been paid?'} note="Choose people below. Jeton records payments; it does not send the money." actions={<Button size="sm" variant="ghost" onClick={() => setPicked(ids.length === open.length ? [] : open.map((l) => l.id))}>{ids.length === open.length ? 'Choose nobody' : 'Choose everybody'}</Button>}>
+      {!draft && (may.pay || marz) && free.length > 0 && (
+        <Panel title={chosen.length ? who : 'Who has been paid?'} note={marz ? 'Choose people below. Send their salaries from here, or record what you paid another way.' : 'Choose people below. Jeton records payments; it does not send the money.'} actions={<Button size="sm" variant="ghost" onClick={() => setPicked(ids.length === free.length ? [] : free.map((l) => l.id))}>{ids.length === free.length ? 'Choose nobody' : 'Choose everybody'}</Button>}>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!chosen.length} onClick={() => ask(act('paid', { title: 'Record as paid', text: `${who}. Only once the money has really arrived.`, button: 'Record as paid', fields: paidFields(d.accounts, d.today), body: (v) => ({ action: 'paid', ids, ...v }), done: clear('Payment recorded') }))}>Record as paid</Button>
+            {marz && <Button disabled={!chosen.length || chosen.some((l) => l.pay_state === 'sent')} onClick={() => setDialog(ids)}>Send through MarzPay</Button>}
+            {may.pay && <><Button variant={marz ? 'outline' : 'default'} disabled={!chosen.length} onClick={() => ask(act('paid', { title: 'Record as paid', text: `${who}. Only once the money has really arrived.`, button: 'Record as paid', fields: paidFields(d.accounts, d.today), body: (v) => ({ action: 'paid', ids, ...v }), done: clear('Payment recorded') }))}>Record as paid</Button>
             {sent ? <Button variant="outline" onClick={() => ask(act('failed', { title: 'The payment failed?', text: `${who}. They can be paid again afterwards.`, button: 'It failed', fields: [{ name: 'note', label: 'What happened (optional)', maxLength: 200 }], body: (v) => ({ action: 'failed', ids, ...v }), done: clear('Marked as failed') }))}>It failed</Button>
-              : <Button variant="outline" disabled={!chosen.length || chosen.some((l) => l.pay_state === 'sent')} onClick={() => ask(act('sent', { title: 'Sent, waiting for confirmation', text: `${who}. No money is taken from the account in Jeton until you record it as paid.`, button: 'Mark as sent', fields: [{ name: 'note', label: 'Note (optional)', maxLength: 200 }], body: (v) => ({ action: 'sent', ids, ...v }), done: clear('Marked as sent') }))}>Mark as sent</Button>}
+              : <Button variant="outline" disabled={!chosen.length || chosen.some((l) => l.pay_state === 'sent')} onClick={() => ask(act('sent', { title: 'Sent, waiting for confirmation', text: `${who}. No money is taken from the account in Jeton until you record it as paid.`, button: 'Mark as sent', fields: [{ name: 'note', label: 'Note (optional)', maxLength: 200 }], body: (v) => ({ action: 'sent', ids, ...v }), done: clear('Marked as sent') }))}>Mark as sent</Button>}</>}
           </div>
         </Panel>
       )}
 
+      {d.sends.length > 0 && <Sends run={run.id} sends={d.sends} sending={sending} may={may.send} ask={ask} reload={load.reload} />}
+
       <Panel flush title={`${run.lines.length} ${run.lines.length === 1 ? 'person' : 'people'}`} actions={draft && may.manage && run.missing.length > 0 && <select aria-label="Add somebody" value="" onChange={(e) => { const p = run.missing.find((x) => x.id === e.target.value); if (p) ask(act('add', { title: `Add ${p.name}?`, button: 'Add', body: () => ({ action: 'add', staff: p.id }), done: 'Added' })); }} className={`${field} sm:w-52`}><option value="">Add somebody</option>{run.missing.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}>
         <Rows rows={run.lines} id={(l) => l.id} empty="There is nobody in this pay run." cols={[
-          { label: 'Name', cell: (l) => <div className="flex items-start">{!draft && may.pay && open.length > 0 && pick(l)}<div>{l.name}{l.note && <div className="text-xs font-normal text-muted-foreground">{l.note}</div>}</div></div> },
+          { label: 'Name', cell: (l) => <div className="flex items-start">{!draft && (may.pay || marz) && open.length > 0 && pick(l)}<div>{l.name}{l.note && <div className="text-xs font-normal text-muted-foreground">{l.note}</div>}</div></div> },
           { label: 'Basic', right: true, cell: (l) => money(l.basic) },
           { label: 'Added', right: true, cell: (l) => (l.gross > l.basic ? <span title={l.extras.filter((x) => !x.take).map((x) => `${x.name} ${money(x.amount)}`).join(', ')}>{money(l.gross - l.basic)}</span> : '–') },
           { label: 'PAYE', right: true, cell: (l) => (l.paye ? `${money(l.paye)}${l.paye_hand == null ? '' : ' *'}` : '–') },
@@ -69,7 +76,7 @@ function Run({ d, load, ask }) {
           ...(run.lines.some((l) => l.lst) ? [{ label: 'Service tax', right: true, cell: (l) => (l.lst ? money(l.lst) : '–') }] : []),
           { label: 'Other', right: true, cell: (l) => (l.taken + l.advance ? <span title={[l.advance && `Advance ${money(l.advance)}`, ...l.extras.filter((x) => x.take).map((x) => `${x.name} ${money(x.amount)}`)].filter(Boolean).join(', ')}>{money(l.taken + l.advance)}</span> : '–') },
           { label: 'Take-home', right: true, cell: (l) => <strong className={l.net < 0 ? 'text-red-600 dark:text-red-400' : ''}>{money(l.net)}</strong> },
-          ...(draft ? [] : [{ label: 'Status', cell: (l) => <div><Pill label={PAY[l.pay_state][0]} tone={PAY[l.pay_state][1]} />{l.pay_note && <div className="mt-1 text-xs text-muted-foreground">{l.pay_note}</div>}</div> }]),
+          ...(draft ? [] : [{ label: 'Status', cell: (l) => <div>{(([text, tone]) => <Pill label={text} tone={tone} />)(d.sends.some((s) => s.line_id === l.id && s.state === 'queued') ? ['Waiting to be sent', 'plain'] : PAY[l.pay_state])}{l.pay_note && <div className="mt-1 text-xs text-muted-foreground">{l.pay_note}</div>}</div> }]),
           { label: '', right: true, cell: (l) => (draft ? may.manage && <Button size="sm" variant="outline" aria-label={`Change ${l.name}`} onClick={() => setEdit(l)}>Change</Button> : <SlipButton id={l.id} name={l.name} />) },
         ]} />
         {run.lines.some((l) => l.paye_hand != null) && <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">* PAYE typed by hand.</p>}
@@ -80,6 +87,7 @@ function Run({ d, load, ask }) {
         { label: 'Status', cell: (p) => (p.undone_at ? <div><Pill label="Undone" tone="bad" /><div className="mt-1 text-xs text-muted-foreground">{p.undo_reason}</div></div> : <Pill label={`${p.people} ${p.people === 1 ? 'person' : 'people'} paid`} tone="good" />) },
         { label: '', right: true, cell: (p) => (!p.undone_at && may.pay ? <Button size="sm" variant="ghost" onClick={() => ask({ title: 'Undo this payment?', text: `Everybody in it becomes unpaid again, and UGX ${money(p.amount)} goes back to ${p.account}. The first record stays.`, button: 'Undo', danger: true, fields: [{ name: 'reason', label: 'Why', required: true, maxLength: 200 }], body: (v) => ({ id: p.id, reason: v.reason }), send: (_, b) => sendJson('/api/payroll/payments', b, 'DELETE'), done: 'Undone' })}>Undo</Button> : null) },
       ]} /></Panel>}
+      {dialog && <SendDialog run={run.id} ids={dialog} wallets={d.wallets} onClose={() => setDialog(null)} onStarted={() => { setDialog(null); setPicked([]); sending.start(); load.reload(); }} />}
       {edit && <Line l={edit} url={url} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load.reload(); }} />}
     </>
   );

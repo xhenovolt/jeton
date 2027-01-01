@@ -7,13 +7,13 @@
  */
 import { query, withTransaction } from '../db.js';
 import { rateOn } from '../books/rules.js';
-import { PAYROLL_PERMISSIONS, PAYROLL_SCHEMA } from './schema.js';
+import { PAYROLL_PERMISSIONS, PAYROLL_SCHEMA, SENDS_SCHEMA } from './schema.js';
 import { DUES, dueDay, ends, firstPerson, isMonth, monthName, no, payOf, readPerson, readSettings, SETTINGS, wrongWith } from './rules.js';
 
 export const isId = (v) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(v));
 export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' });
 const isDay = (d) => /^20\d\d-\d\d-\d\d$/.test(d ?? '') && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
-const numbers = (r, keys) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, r[k] == null ? null : Number(r[k])])) });
+export const numbers = (r, keys) => ({ ...r, ...Object.fromEntries(keys.map((k) => [k, r[k] == null ? null : Number(r[k])])) });
 
 let ready;
 export const ensurePayroll = () => (ready ??= (async () => {
@@ -23,12 +23,18 @@ export const ensurePayroll = () => (ready ??= (async () => {
       .catch((e) => console.error('[payroll] permission', action, e.message));
   }
 })().catch((e) => { ready = null; throw e; }));
+/** The tables for sending through MarzPay, once the database has MarzPay at all. True when they are there. */
+export async function ensureSends() {
+  await ensurePayroll(); if (await hasSends(query)) return true;
+  if (!(await rowsOf(query, `SELECT to_regclass('marzpay_accounts') IS NOT NULL AS ok`))[0].ok) return false;
+  await locked((tx) => tx(SENDS_SCHEMA)); return true;
+}
 /** One change at a time, so nobody is paid twice by two people pressing at once. */
-const locked = (fn) => withTransaction(async (tx) => { await tx('SELECT pg_advisory_xact_lock(1000)'); return fn(tx); });
-const rowsOf = async (run, sql, params) => (await run(sql, params)).rows;
+export const locked = (fn) => withTransaction(async (tx) => { await tx('SELECT pg_advisory_xact_lock(1000)'); return fn(tx); });
+export const rowsOf = async (run, sql, params) => (await run(sql, params)).rows;
 
 // ── settings and people ────────────────────────────────────────────────────
-const settingsOf = async (run) => ({ ...SETTINGS, ...(await rowsOf(run, 'SELECT value FROM payroll_settings WHERE id = 1'))[0]?.value });
+export const settingsOf = async (run) => ({ ...SETTINGS, ...(await rowsOf(run, 'SELECT value FROM payroll_settings WHERE id = 1'))[0]?.value });
 export const getSettings = async () => { await ensurePayroll(); return settingsOf(query); };
 export async function saveSettings(b, userId) {
   await ensurePayroll(); const v = readSettings(b);
@@ -97,7 +103,7 @@ const settle = (tx, runId) => tx(`UPDATE salary_advances a SET status = CASE WHE
 // ── pay runs ───────────────────────────────────────────────────────────────
 const LINE_NUMBERS = ['basic', 'paye_hand', 'gross', 'taken', 'counted', 'paye', 'lst', 'nssf_worker', 'nssf_company', 'advance', 'net'];
 const SUMS = ['gross', 'taken', 'paye', 'lst', 'nssf_worker', 'nssf_company', 'advance', 'net'];
-const theRun = async (tx, id, state) => {
+export const theRun = async (tx, id, state) => {
   const r = isId(id) ? (await rowsOf(tx, 'SELECT * FROM payroll_runs WHERE id = $1 FOR UPDATE', [id]))[0] : null;
   if (!r) no('This pay run is gone', 404);
   if (state && r.state !== state) no(state === 'draft' ? 'This pay run is approved, so it cannot be changed. Open it again first.' : 'This pay run is not approved yet.', 409);
@@ -227,10 +233,10 @@ export const reopenRun = (runId) => locked(async (tx) => {
 
 // ── money ──────────────────────────────────────────────────────────────────
 export const moneyAccounts = async () => (await query(`SELECT id, name FROM accounts WHERE is_active AND currency = 'UGX' ORDER BY name`)).rows;
-/** Records money that left: an expense and its ledger entry, as Finance, Expenses does, plus what Payroll knows about it. */
-async function spend(tx, { kind, run = null, month = null, advance = null, amount, what, account, date, reference }, userId) {
+/** Records money that left (gone: it has left already, so an account closed since is no reason to refuse): an expense and its ledger entry, as Finance, Expenses does, plus what Payroll knows about it. */
+export async function spend(tx, { kind, run = null, month = null, advance = null, amount, what, account, date, reference, gone = false }, userId) {
   if (!isId(account)) no('Choose the account it was paid from'); if (!isDay(date)) no('Choose the day it was paid'); if (date > today()) no('The day cannot be in the future');
-  const a = (await rowsOf(tx, `SELECT name FROM accounts WHERE id = $1 AND is_active AND currency = 'UGX'`, [account]))[0] ?? no('Choose an account in UGX that is in use');
+  const a = (await rowsOf(tx, `SELECT name FROM accounts WHERE id = $1 AND (is_active OR $2) AND currency = 'UGX'`, [account, gone]))[0] ?? no('Choose an account in UGX that is in use');
   const ref = String(reference ?? '').trim().slice(0, 120);
   const e = (await rowsOf(tx, `INSERT INTO expenses (account_id, amount, currency, category, description, expense_date, is_recurring, status, tags, notes, created_by) VALUES ($1, $2, 'UGX', 'salaries', $3, $4, FALSE, 'recorded', '{}', $5, $6) RETURNING id`, [account, amount, what, date, ref ? `Payroll. Reference ${ref}` : 'Payroll', userId]))[0].id;
   const l = (await rowsOf(tx, `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by) VALUES ($1, $2, 'UGX', 'expense', $3, $4, 'salaries', $5, $6) RETURNING id`, [account, -amount, e, what, date, userId]))[0].id;
@@ -239,11 +245,13 @@ async function spend(tx, { kind, run = null, month = null, advance = null, amoun
   return { id, amount, account: a.name };
 }
 
-const chosen = async (tx, runId, ids, states) => {
+export const hasSends = async (run) => (await rowsOf(run, `SELECT to_regclass('payroll_sends') IS NOT NULL AS ok`))[0].ok;
+export const chosen = async (tx, runId, ids, states) => {
   const list = [...new Set(ids ?? [])]; if (!list.length || !list.every(isId)) no('Choose at least one person');
   const lines = await rowsOf(tx, 'SELECT id, name, net, pay_state FROM payroll_lines WHERE run_id = $1 AND id = ANY($2::uuid[]) FOR UPDATE', [runId, list]);
   const not = lines.find((l) => !states.includes(l.pay_state));
   if (lines.length !== list.length || not) no(`${not ? `${not.name} is already ${not.pay_state === 'paid' ? 'paid' : 'marked'}` : 'Somebody is no longer in this pay run'}. Refresh the page; nothing was changed.`, 409);
+  if ((await hasSends(tx)) && (await rowsOf(tx, `SELECT 1 FROM payroll_sends WHERE line_id = ANY($1::uuid[]) AND state IN ('queued', 'asked', 'sent', 'review') LIMIT 1`, [list])).length) no('MarzPay is still busy with the payment of somebody you chose. Jeton records it by itself when it is done.', 409);
   return lines;
 };
 /** The money has arrived. Several people paid together from one account are one payment, as on the bank statement. */
@@ -290,6 +298,7 @@ export const undoPayment = (id, reason, userId) => locked(async (tx) => {
   const l = (await rowsOf(tx, `INSERT INTO ledger (account_id, amount, currency, source_type, source_id, description, category, entry_date, created_by) VALUES ($1, $2, 'UGX', 'adjustment', $3, $4, 'salaries', $5, $6) RETURNING id`, [p.account_id, Number(p.amount), p.expense_id, `VOID: ${e?.description ?? 'Payroll'}`, today(), userId]))[0].id;
   await tx('UPDATE payroll_payments SET undo_ledger_id = $2, undone_by = $3, undone_at = NOW(), undo_reason = $4 WHERE id = $1', [id, l, userId, why]);
   await tx(`UPDATE payroll_lines SET pay_state = 'unpaid', payment_id = NULL, pay_note = $2 WHERE payment_id = $1`, [id, `Undone: ${why}`]);
+  if (await hasSends(tx)) await tx(`UPDATE payroll_sends SET state = 'undone', reason = $2 WHERE payment_id = $1`, [id, why]);
   return { kind: p.kind, month: p.month, amount: Number(p.amount), reason: why };
 });
 /** Whether an expense was made by Payroll, so it is not undone behind its back. */

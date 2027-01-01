@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyWebhookSignature, getCollectionStatus } from '@/lib/marzpay.js';
 import { decryptSecret } from '@/lib/encryption.js';
+import { checkSend } from '@/lib/payroll/sends.js';
 
 /**
  * POST /api/finance/marzpay/webhook — MarzPay payment callback.
@@ -34,6 +35,8 @@ export async function POST(request) {
   const root = payload?.data ?? payload ?? {};
   const uuid = root.transaction?.uuid ?? root.uuid ?? null;
   const reference = root.transaction?.reference ?? root.reference ?? null;
+  // For money we sent, MarzPay puts its own number in `reference` and ours here.
+  const ours = root.transaction?.provider_reference ?? null;
 
   if (!uuid && !reference) {
     return NextResponse.json({ success: false, error: 'No transaction identifier in payload' }, { status: 400 });
@@ -43,13 +46,14 @@ export async function POST(request) {
     // Resolve which of our accounts this concerns, via the transaction we
     // recorded when the collection was started.
     const known = await query(
-      `SELECT t.id, t.account_id, t.status, a.webhook_secret_encrypted
+      `SELECT t.id, t.account_id, t.status, t.direction, t.reference, a.webhook_secret_encrypted
          FROM marzpay_transactions t
          JOIN marzpay_accounts a ON a.id = t.account_id
         WHERE ($1::uuid IS NOT NULL AND t.provider_uuid = $1::uuid)
            OR ($2::text IS NOT NULL AND t.reference = $2::text)
+           OR ($3::text IS NOT NULL AND t.direction = 'disbursement' AND t.reference = $3::text)
         LIMIT 1`,
-      [uuid, reference]
+      [uuid, reference, ours]
     );
 
     const row = known.rows[0];
@@ -71,7 +75,7 @@ export async function POST(request) {
       try { secret = decryptSecret(row.webhook_secret_encrypted); } catch { secret = null; }
       if (secret) {
         signature = verifyWebhookSignature(
-          rawBody, request.headers.get('x-marzpay-signature'), secret);
+          rawBody, request.headers.get('x-marzpay-signature'), secret, Date.now(), request.headers.get('x-marzpay-timestamp'));
         if (signature === 'invalid') {
           await query(
             `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details)
@@ -81,6 +85,12 @@ export async function POST(request) {
           return NextResponse.json({ success: false, error: 'Invalid signature' }, { status: 401 });
         }
       }
+    }
+
+    // Money we sent: Payroll asks MarzPay itself what happened and records it.
+    if (row.direction === 'disbursement') {
+      const state = await checkSend(row.reference, { uuid, force: true });
+      return NextResponse.json({ success: true, signature, state });
     }
 
     // ── 2. Confirm against the API before believing anything ───────────────

@@ -5,11 +5,13 @@
  */
 import { answer, needs, rights, withRight } from '@/lib/payroll/route.js';
 import { no } from '@/lib/payroll/rules.js';
-import { addLine, approveRun, changeLine, dropLine, dropRun, getRun, isId, markLines, moneyAccounts, payLines, redo, reopenRun, today } from '@/lib/payroll/service.js';
+import { addLine, approveRun, changeLine, dropLine, dropRun, getRun, getSettings, isId, markLines, moneyAccounts, payLines, redo, reopenRun, today } from '@/lib/payroll/service.js';
+import { listWallets, sendsOf } from '@/lib/payroll/sends.js';
 export const dynamic = 'force-dynamic';
 export const GET = withRight('view', async ({ auth, id }) => {
-  const { writers, ...run } = await getRun(id); const [may, accounts] = await Promise.all([rights(auth), moneyAccounts()]);
-  return answer({ run, may, accounts, today: today(), mine: writers.includes(auth.userId) });
+  const { writers, ...run } = await getRun(id); const [may, accounts, sends, settings] = await Promise.all([rights(auth), moneyAccounts(), sendsOf(id), getSettings()]);
+  const wallets = settings.marz && may.send ? (await listWallets()).filter((w) => w.account) : [];
+  return answer({ run, may, accounts, sends, wallets, today: today(), mine: writers.includes(auth.userId) });
 });
 export const PATCH = withRight('manage', async ({ auth, log, id, body }) => { const b = await body(); if (!isId(b.line)) no('Choose somebody'); const name = await changeLine(id, b.line, b, auth.userId); await log('PAYROLL_LINE_CHANGED', { run: id, name, basic: b.basic, extras: b.extras, advance: b.advance, paye: b.payeHand }); return answer({ ok: true }); });
 const ACTIONS = {

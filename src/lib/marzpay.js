@@ -331,6 +331,18 @@ async function call(creds, method, path, body) {
   }
 }
 
+/** One call to MarzPay with an account's own credentials, for the modules beside this one. Never returns them. */
+export async function askMarzPay(accountId, method, path, body) {
+  // 401 and not 0: without credentials nothing was asked, so nothing can be on its way.
+  let creds;
+  try { creds = await loadCredentials(accountId); } catch (e) {
+    if (e.code !== 'MARZPAY_UNDECRYPTABLE') throw e;
+    return { ok: false, status: 401, json: { message: 'Jeton cannot read the key of this MarzPay account. Type it again under Finance, MarzPay.' } };
+  }
+  if (!creds) return { ok: false, status: 401, json: { message: 'This MarzPay account is not active' } };
+  return call(creds, method, path, body);
+}
+
 /**
  * MarzPay's documented collection rules, learned by probing the live API
  * rather than assumed:
@@ -691,18 +703,21 @@ export async function getCollectionStatus(accountId, uuid) {
  * Verify X-MarzPay-Signature: `t=<ts>,v1=<hex>` where the signature is
  * HMAC-SHA256(secret, `${ts}.${rawBody}`). Five-minute window, constant-time
  * comparison. Returns 'unsigned' when the header is absent so the caller can
- * decide its own policy.
+ * decide its own policy. MarzPay now documents the time in a header of its own,
+ * X-MarzPay-Timestamp, so both places are read.
  */
-export function parseSignatureHeader(header) {
-  const m = /t=(\d+)\s*,\s*v1=([0-9a-fA-F]+)/.exec(String(header ?? ''));
-  return m ? { t: m[1], v1: m[2].toLowerCase() } : null;
+export function parseSignatureHeader(header, timestampHeader = null) {
+  const v1 = /v1=([0-9a-fA-F]+)/.exec(String(header ?? ''))?.[1];
+  const t = /t=(\d+)/.exec(String(header ?? ''))?.[1] ?? (String(timestampHeader ?? '').trim() || null);
+  return v1 && t ? { t, v1: v1.toLowerCase() } : null;
 }
 
-export function verifyWebhookSignature(rawBody, header, secret, nowMs = Date.now()) {
+export function verifyWebhookSignature(rawBody, header, secret, nowMs = Date.now(), timestampHeader = null) {
   if (!header) return 'unsigned';
-  const sig = parseSignatureHeader(header);
+  const sig = parseSignatureHeader(header, timestampHeader);
   if (!sig) return 'invalid';
-  if (Math.abs(nowMs / 1000 - Number(sig.t)) > 300) return 'invalid';
+  const sentAt = /^\d+$/.test(sig.t) ? Number(sig.t) * (sig.t.length > 11 ? 1 : 1000) : Date.parse(sig.t);
+  if (!(Math.abs(nowMs - sentAt) <= 300_000)) return 'invalid';
   const expected = createHmac('sha256', secret).update(`${sig.t}.${rawBody}`).digest('hex');
   const a = Buffer.from(expected);
   const b = Buffer.from(sig.v1);

@@ -8,7 +8,7 @@ const PAYE = [[335000, 20], [410000, 25], [485000, 30], [10000000, 40]];
 /** Local service tax for a whole year, by the pay of one month. */
 const LST = [[100000, 5000], [200000, 10000], [300000, 20000], [400000, 30000], [500000, 40000], [600000, 60000], [700000, 70000], [800000, 80000], [900000, 90000], [1000000, 100000]];
 export const SETTINGS = {
-  paye: true, nssf: true, lst: false, twoPeople: false,
+  paye: true, nssf: true, lst: false, twoPeople: false, marz: false,
   payeBands: PAYE.map(([over, rate]) => ({ over, rate })), nssfWorker: 5, nssfCompany: 10,
   lstBands: LST.map(([over, year]) => ({ over, year })), lstMonths: [7, 8, 9, 10],
 };
@@ -36,7 +36,7 @@ export function readSettings(b) {
   const months = [...new Set((b.lstMonths ?? []).map(Number))].filter((m) => Number.isInteger(m) && m >= 1 && m <= 12).sort((a, z) => a - z);
   if (b.lst && !months.length) no('Choose at least one month for the local service tax');
   return {
-    paye: b.paye === true, nssf: b.nssf === true, lst: b.lst === true, twoPeople: b.twoPeople === true,
+    paye: b.paye === true, nssf: b.nssf === true, lst: b.lst === true, twoPeople: b.twoPeople === true, marz: b.marz === true,
     payeBands: bands(b.payeBands, 'rate', 'PAYE'), nssfWorker: percent(b.nssfWorker, 'NSSF from the worker'), nssfCompany: percent(b.nssfCompany, 'NSSF from the company'),
     lstBands: bands(b.lstBands, 'year', 'local service tax'), lstMonths: months,
   };

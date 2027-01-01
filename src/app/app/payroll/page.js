@@ -73,6 +73,7 @@ function People({ may, settings }) {
 function Person({ p, settings, onClose, onSaved }) {
   const foreign = p.currency !== 'UGX'; const [v, setV] = useState({ ...p, salary: p.salary || '', keepCurrency: foreign, payePercent: p.payePercent ?? '' }); const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const { showToast } = useToast();
   const set = (x) => setV({ ...v, ...x }); const text = (k, l, props) => <label className={label}>{l}<input value={v[k] ?? ''} onChange={(e) => set({ [k]: e.target.value })} className={`${field} mt-1 font-normal`} {...props} /></label>;
+  const banks = useLoad(settings.marz ? '/api/payroll/sends' : null).data?.banks ?? [];
   const go = async (e) => { e.preventDefault(); setBusy(true); setError(null); try { await sendJson('/api/payroll/people', v, 'PUT'); showToast('Saved', 'success'); onSaved(); } catch (x) { setError(x); setBusy(false); } };
   return (
     <Modal isOpen onClose={busy ? () => {} : onClose} title={`Pay of ${p.name}`} size="lg">
@@ -88,7 +89,7 @@ function Person({ p, settings, onClose, onSaved }) {
         <div className="space-y-2"><Tick checked={v.nssf} onChange={(nssf) => set({ nssf })}>NSSF</Tick>{settings.lst && <Tick checked={v.lst} onChange={(lst) => set({ lst })}>Local service tax</Tick>}</div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={label}>Paid by<select value={v.payWay ?? ''} onChange={(e) => set({ payWay: e.target.value })} className={`${field} mt-1 font-normal`}><option value="">Not chosen</option>{Object.entries(PAY_WAYS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          {v.payWay && v.payWay !== 'cash' && text('payName', v.payWay === 'bank' ? 'Bank' : 'Network', { maxLength: 120 })}
+          {v.payWay && v.payWay !== 'cash' && text('payName', v.payWay === 'bank' ? 'Bank' : 'Network', { maxLength: 120, ...(v.payWay === 'bank' && banks.length ? { list: 'marz-banks' } : {}) })}{banks.length > 0 && <datalist id="marz-banks">{banks.map((x) => <option key={x} value={x} />)}</datalist>}
           {v.payWay && v.payWay !== 'cash' && text('payNumber', v.payWay === 'bank' ? 'Account number' : 'Phone number', { maxLength: 60, inputMode: 'numeric' })}
           {text('tin', 'TIN', { maxLength: 30 })}{text('nssfNumber', 'NSSF number', { maxLength: 40 })}
         </div>
@@ -168,6 +169,7 @@ function Settings({ value, may, onSaved }) {
       <Panel title="Local service tax"><div className="space-y-4"><Tick checked={v.lst} onChange={(lst) => set({ lst })} help="Goes to your district or city. The year’s amount is split over the months you choose.">Take local service tax from salaries</Tick>
         {v.lst && <><div className="flex flex-wrap gap-x-4 gap-y-2">{MONTHS.map((m, i) => <Tick key={m} checked={v.lstMonths.includes(i + 1)} onChange={(on) => set({ lstMonths: on ? [...v.lstMonths, i + 1] : v.lstMonths.filter((x) => x !== i + 1) })}>{m}</Tick>)}</div>{bands('lstBands', 'year', 'For the whole year (UGX)')}</>}</div></Panel>
       <Panel title="Approval"><Tick checked={v.twoPeople} onChange={(twoPeople) => set({ twoPeople })} help="Whoever prepared or last changed a pay run cannot approve it, superadmins included.">A second person has to approve each pay run</Tick></Panel>
+      <Panel title="MarzPay"><Tick checked={v.marz} onChange={(marz) => set({ marz })} help="People with the right “Send salaries from the MarzPay wallet” then get a Send button in approved pay runs. Each time, they type their password. MarzPay takes a charge for every payment.">Send salaries through MarzPay</Tick></Panel>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error.message}</p>}
       {may && <Button type="submit">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}</Button>}
     </fieldset></form>

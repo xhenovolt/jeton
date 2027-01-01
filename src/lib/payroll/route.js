@@ -6,7 +6,7 @@ import { PayrollError } from './rules.js';
 
 export const answer = (b, status = 200) => NextResponse.json(b, { status, headers: { 'cache-control': 'private, no-store' } });
 export const may = (auth, action) => hasPermission(auth.userId, 'payroll', action, auth.role);
-export const rights = async (auth) => Object.fromEntries(await Promise.all(['manage', 'approve', 'pay'].map(async (a) => [a, await may(auth, a)])));
+export const rights = async (auth) => Object.fromEntries(await Promise.all(['manage', 'approve', 'pay', 'send'].map(async (a) => [a, await may(auth, a)])));
 export const needs = async (auth, action) => { if (!(await may(auth, action))) throw new PayrollError('Your role does not allow this. Ask a superadmin for the right.', 403); };
 export const logger = (request, auth) => (event, details) => logAuthEvent(event, auth.userId, details, { ip: extractRequestMetadata(request).ip?.split(',')[0].trim() });
 export const failed = (e) => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PAYROLL_SCHEMA } from '../src/lib/payroll/schema.js';
+import { PAYROLL_SCHEMA, SENDS_SCHEMA } from '../src/lib/payroll/schema.js';
 import { dueDay, ends, firstPerson, payOf, payrollEntries, readExtras, readPerson, readSettings, SETTINGS, taxOf, wrongWith } from '../src/lib/payroll/rules.js';
 import { slipBody } from '../src/lib/payroll/slip.js';
 
@@ -9,6 +9,7 @@ const person = { ...firstPerson('full_time') };
 const pay = (input, p = person, s = SETTINGS, m = '2027-01') => payOf({ extras: [], ...input }, p, s, m);
 
 test('the migration is the schema the program makes', () => assert.ok(readFileSync(new URL('../migrations/1000_payroll.sql', import.meta.url), 'utf8').endsWith(PAYROLL_SCHEMA.trimStart())));
+test('the migration for sending is the schema the program makes', () => assert.ok(readFileSync(new URL('../migrations/1001_payroll_sends.sql', import.meta.url), 'utf8').endsWith(SENDS_SCHEMA.trimStart())));
 test('PAYE at every edge of the bands', () => {
   for (const [amount, tax] of [[0, 0], [335000, 0], [335001, 0], [410000, 15000], [485000, 33750], [500000, 38250], [1000000, 188250], [10000000, 2888250], [12000000, 3688250]]) assert.equal(taxOf(amount, SETTINGS.payeBands), tax, String(amount));
 });
