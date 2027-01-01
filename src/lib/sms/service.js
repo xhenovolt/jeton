@@ -6,7 +6,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { query, withTransaction } from '@/lib/db.js';
-import { encryptSecret, decryptSecret } from '@/lib/encryption.js';
+import { encryptSecret, decryptSecret, isEncryptionKeyValid } from '@/lib/encryption.js';
 import { ADAPTERS } from './providers.js';
 import { PROVIDERS, readConfig, showConfig } from './rules.js';
 import { SMS_PERMISSIONS, SMS_SCHEMA } from './schema.js';
@@ -24,7 +24,7 @@ export const ensureSms = () => (ready ??= (async () => {
 const open = (row) => { try { return JSON.parse(decryptSecret(row.config)); } catch { return null; } };
 const lock = (config) => encryptSecret(JSON.stringify(config));
 const UNREADABLE = 'The saved login cannot be read, because ENCRYPTION_KEY has changed. Type it again.';
-export const keyMissing = () => (process.env.ENCRYPTION_KEY ? null : 'Jeton needs ENCRYPTION_KEY in its settings on Vercel before it can keep a provider’s login safely.');
+export const keyMissing = () => (isEncryptionKeyValid() ? null : 'Provider logins are kept in the database, locked with one key. Add ENCRYPTION_KEY to Jeton’s settings on Vercel, any text of 16 characters or more, then redeploy.');
 
 /** The secret part of the address EgoSMS sends its delivery reports to. */
 export const reportToken = () => (process.env.ENCRYPTION_KEY ? createHmac('sha256', process.env.ENCRYPTION_KEY).update('sms-report:egosms').digest('hex').slice(0, 40) : null);

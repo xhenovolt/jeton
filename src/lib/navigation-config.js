@@ -174,6 +174,8 @@ export const menuItems = [
     submenu: [
       { label: 'Staff', href: '/app/staff', description: 'Team members & hierarchy', permission: 'staff.view' },
       { label: 'Contracts', href: '/app/contracts', description: 'Work contracts & NDAs', permission: 'contracts.view' },
+      { label: 'Payroll', href: '/app/payroll', description: 'Salaries, payslips, PAYE and NSSF', permission: 'payroll.view' },
+      { label: 'My Pay', href: '/app/my-pay', description: 'Your own payslips', permission: null },
       { label: 'Org Hierarchy', href: '/app/org-hierarchy', description: 'Department & role tree', permission: 'staff.view' },
       { label: 'Control Tower', href: '/app/control-tower', description: 'Authority & structural health', permission: 'staff.view' },
       { label: 'Items', href: '/app/items', description: 'Unified assets, tools & infrastructure', permission: 'assets.view' },

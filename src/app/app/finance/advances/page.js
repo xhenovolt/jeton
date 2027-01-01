@@ -29,7 +29,7 @@ export default function SalaryAdvancesPage() {
       const staffData = await staffRes.json();
 
       setAdvances(advancesData.advances || []);
-      setStaff(staffData.staff || []);
+      setStaff(staffData.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -94,7 +94,10 @@ export default function SalaryAdvancesPage() {
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-3xl font-bold">Salary Advances</h1>
+        <div>
+          <h1 className="text-3xl font-bold">Salary Advances</h1>
+          <p className="text-sm text-muted-foreground mt-1">To pay one out from an account and take it back from salaries, use <a href="/app/payroll?tab=advances" className="text-blue-600 hover:underline">Payroll</a>. “Mark Disbursed” here records no money.</p>
+        </div>
         <button
           onClick={() => setShowForm(!showForm)}
           className="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-blue-700"
@@ -118,7 +121,7 @@ export default function SalaryAdvancesPage() {
                 <option value="">Select...</option>
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.first_name} {s.last_name}
+                    {s.name}
                   </option>
                 ))}
               </select>
@@ -167,7 +170,7 @@ export default function SalaryAdvancesPage() {
             <div className="flex items-center justify-between">
               <div className="flex-1">
                 <p className="font-medium">
-                  {advance.first_name} {advance.last_name} - UGX {advance.amount.toLocaleString()}
+                  {advance.staff_name} - UGX {Number(advance.amount).toLocaleString()}
                 </p>
                 <p className="text-sm text-gray-600">{advance.reason}</p>
               </div>

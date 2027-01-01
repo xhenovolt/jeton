@@ -30,7 +30,7 @@ export default function EmployeeLoansPage() {
       const staffData = await staffRes.json();
 
       setLoans(loansData.loans || []);
-      setStaff(staffData.staff || []);
+      setStaff(staffData.data || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -111,7 +111,7 @@ export default function EmployeeLoansPage() {
                 <option value="">Select...</option>
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.first_name} {s.last_name}
+                    {s.name}
                   </option>
                 ))}
               </select>
@@ -127,7 +127,7 @@ export default function EmployeeLoansPage() {
                 <option value="">Select...</option>
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.first_name} {s.last_name}
+                    {s.name}
                   </option>
                 ))}
               </select>
@@ -177,7 +177,7 @@ export default function EmployeeLoansPage() {
                 <p className="font-medium">
                   {loan.from_staff_name} → {loan.to_staff_name}
                 </p>
-                <p className="text-sm text-gray-600">UGX {loan.amount.toLocaleString()}</p>
+                <p className="text-sm text-gray-600">UGX {Number(loan.amount).toLocaleString()}</p>
                 {loan.description && <p className="text-xs text-gray-600 mt-1">{loan.description}</p>}
               </div>
               <div className="flex items-center gap-2">

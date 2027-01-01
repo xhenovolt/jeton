@@ -6,6 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '@/lib/db.js';
 import { BOOKS_SCHEMA } from './schema.js';
+import { payrollEntries } from '@/lib/payroll/rules.js';
 import { CHART, addDays, cents, dueShares, entriesFor, isDay, monthEnd, pair, problemWith, rateOn, roleOfCategory, smsEntries, tidy, today, yearStart } from './rules.js';
 
 /** Something the person can put right; the message is shown to them. */
@@ -99,6 +100,9 @@ export async function sync() {
   // A corrected DRAIS record and the record that cancels it: both stay under Finance, neither counts here.
   const undone = new Set(all.filter((r) => r.undone).map((r) => `ledger:${r.id}`)); const rows = all.filter((r) => !r.undone);
   for (const r of all) if (r.undone && r.source_type.startsWith('transfer')) undone.add(`transfer:${r.source_id}`);
+  // Money that Payroll paid out settles what a pay run already counted as a cost. Read after the rows, so none is read without it.
+  const payroll = new Map((await optional(PAYROLL_MONEY, [s.start_date])).map((r) => [r.ledger_id, r.role]));
+  for (const r of rows) if (payroll.has(r.id)) r.book_role = payroll.get(r.id);
   const classOf = new Map(items.map((i) => [i.id, i.financial_class]));
   for (const r of rows) if (tidy(r.category) === 'item_acquisition') r.item_class = classOf.get(r.source_id) ?? null;
 
@@ -111,13 +115,13 @@ export async function sync() {
       new Map((await tx(`SELECT key, entry_id, mark FROM gl_sources`)).rows.map((r) => [r.key, r])),
     ];
     const byRole = Object.fromEntries(chart.map((a) => [a.role, a.id]));
-    const sms = await smsMonths(tx, byRole);
+    const sms = await smsMonths(tx, byRole); const runs = await payRuns(tx, byRole, now.start_date);
     const ofCategory = (category) => chosen.get(category) ?? byRole[roleOfCategory(category)];
     // While SMS are counted as they are sent, buying them is paying ahead. Otherwise they would cost twice.
     if (sms.from) for (const r of rows) if (!r.book_role && r.entry_date >= sms.from && (r.expense_category || r.source_type === 'expense') && ofCategory(tidy(r.expense_category ?? r.category)) === byRole.sms_cost) r.book_role = 'sms_ahead';
     const account = (x) => (x.role ? byRole[x.role] : ofCategory(x.category));
     const wanted = entriesFor(rows, { rates, money: (id) => banks.get(id), account });
-    for (const [key, e] of smsEntries(sms.months, account)) wanted.entries.set(key, e);
+    for (const [key, e] of [...smsEntries(sms.months, account), ...payrollEntries(runs, account)]) wanted.entries.set(key, e);
     // A record saved between reading the rows and taking the lock is simply posted next time; one that
     // somebody else already posted must not be reversed because our list is older.
     const live = new Set((await tx(`SELECT 'ledger:' || id AS k FROM ledger UNION SELECT 'transfer:' || source_id FROM ledger WHERE source_type LIKE 'transfer%' AND source_id IS NOT NULL`)).rows.map((r) => r.k));
@@ -154,6 +158,38 @@ export async function sync() {
     return wanted.noRate;
   });
   return { noRate };
+}
+
+/**
+ * Where money paid by Payroll belongs, for payments and for the records that undo them. Pay runs from before accounting
+ * began are not in it as a cost, so paying one of those is a cost when it is paid.
+ */
+const PAYROLL_MONEY = `SELECT x.ledger_id, CASE WHEN p.kind = 'advance' THEN 'staff_loans'
+      WHEN NOT EXISTS (SELECT 1 FROM payroll_runs r WHERE r.state = 'approved' AND r.cost_date >= $1 AND (r.id = p.run_id OR (p.run_id IS NULL AND r.month = p.month))) THEN 'salaries'
+      WHEN p.kind = 'pay' THEN 'pay_owed' WHEN p.kind = 'nssf' THEN 'nssf' ELSE 'taxes' END AS role
+    FROM payroll_payments p CROSS JOIN LATERAL (VALUES (p.ledger_id), (p.undo_ledger_id)) x(ledger_id) WHERE x.ledger_id IS NOT NULL`;
+/** Approved pay runs as sums, with the advances they take back. Makes the accounts they need the first time. */
+async function payRuns(tx, byRole, start) {
+  if (!(await tx(`SELECT to_regclass('payroll_runs') IS NOT NULL AS ok`)).rows[0].ok) return [];
+  for (const [code, name, role] of [['2310', 'NSSF to pay', 'nssf'], ['2400', 'Salaries to pay', 'pay_owed']]) {
+    byRole[role] ??= (await tx(
+      `INSERT INTO gl_accounts (code, name, type, role) SELECT n::text, $2, 'liability', $3 FROM generate_series($1::int, 2899) n
+        WHERE NOT EXISTS (SELECT 1 FROM gl_accounts WHERE code = n::text) ORDER BY n LIMIT 1 RETURNING id`, [code, name, role])).rows[0].id;
+  }
+  // An advance paid out by Payroll is money staff owe. One given before accounting began was never counted here, and
+  // one that was only marked as given is already a cost, if its money was recorded at all.
+  const advances = (await tx(`SELECT to_regclass('salary_advances') IS NOT NULL AS ok`)).rows[0].ok;
+  return (await tx(
+    `SELECT r.id, r.month, r.cost_date::text, t.*, COALESCE(v.given, 0) AS given, COALESCE(v.before, 0) AS before, COALESCE(v.loose, 0) AS loose
+       FROM payroll_runs r
+       CROSS JOIN LATERAL (SELECT SUM(gross) AS gross, SUM(taken) AS taken, SUM(paye) AS paye, SUM(lst) AS lst, SUM(nssf_worker) AS nssf_worker, SUM(nssf_company) AS nssf_company, SUM(net) AS net FROM payroll_lines WHERE run_id = r.id) t
+       LEFT JOIN LATERAL (
+         SELECT SUM(c.amount) FILTER (WHERE p.paid_on >= $1) AS given, SUM(c.amount) FILTER (WHERE COALESCE(p.paid_on, a.disbursed_at::date) < $1) AS before,
+             SUM(c.amount) FILTER (WHERE p.id IS NULL AND COALESCE(a.disbursed_at::date >= $1, TRUE)) AS loose
+           FROM payroll_recoveries c JOIN payroll_lines l ON l.id = c.line_id AND l.run_id = r.id
+           LEFT JOIN ${advances ? 'salary_advances' : '(SELECT NULL::uuid AS id, NULL::timestamp AS disbursed_at)'} a ON a.id = c.advance_id
+           LEFT JOIN payroll_payments p ON p.advance_id = c.advance_id AND p.undone_at IS NULL) v ON TRUE
+      WHERE r.state = 'approved' AND r.cost_date >= $1`, [start])).rows;
 }
 
 /** SMS sent per month when that cost is counted from DRAIS: { from, months }. Makes the account it needs the first time. */

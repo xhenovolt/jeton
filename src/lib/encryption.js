@@ -5,7 +5,7 @@
  * 
  * SECURITY NOTES:
  * - Uses Node.js crypto module (AES-256-GCM)
- * - Master key from ENCRYPTION_KEY environment variable (32 bytes)
+ * - Master key from ENCRYPTION_KEY environment variable (32 bytes as hex or base64, or any text of 16 characters or more)
  * - Each encryption uses a unique IV (initialization vector)
  * - IV is prepended to ciphertext and extracted during decryption
  * - Never logs sensitive data
@@ -44,8 +44,10 @@ function getEncryptionKey() {
     throw new Error('Invalid ENCRYPTION_KEY format (must be hex or base64)');
   }
   
+  // Any other text works too, as in DRAIS. Keys that already had the exact form keep their meaning.
   if (keyBuffer.length !== 32) {
-    throw new Error(`ENCRYPTION_KEY must be 32 bytes (256 bits), got ${keyBuffer.length} bytes`);
+    if (key.trim().length < 16) throw new Error('ENCRYPTION_KEY must have at least 16 characters');
+    return crypto.createHash('sha256').update(key).digest();
   }
   
   return keyBuffer;

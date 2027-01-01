@@ -12,6 +12,7 @@ const nextConfig = {
     '/api/documents/policy': ['./node_modules/@sparticuz/chromium/bin/**'],
     '/api/documents/pdf/*': ['./node_modules/@sparticuz/chromium/bin/**'],
     '/api/contracts/*/pdf': ['./node_modules/@sparticuz/chromium/bin/**'],
+    '/api/payroll/slips/*': ['./node_modules/@sparticuz/chromium/bin/**'],
   },
   images: {
     remotePatterns: [

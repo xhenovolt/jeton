@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query, getPool } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, hasPermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
 import { hashPassword } from '@/lib/auth.js';
 import { logError } from '@/lib/system-logs.js';
@@ -46,6 +46,10 @@ export async function GET(request) {
     if (status) { params.push(status); sql += ` AND s.status = $${params.length}`; }
     sql += ` ORDER BY s.joined_at DESC NULLS LAST, s.created_at DESC`;
     const result = await query(sql, params);
+    // Seeing who works here is not the same as seeing what they earn.
+    const { userId, role } = perm.auth;
+    const seesPay = (await Promise.all([['staff', 'update'], ['payroll', 'view'], ['hrm', 'view']].map(([m, a]) => hasPermission(userId, m, a, role)))).some(Boolean);
+    if (!seesPay) for (const r of result.rows) { delete r.salary; delete r.salary_currency; delete r.salary_account_id; delete r.salary_account_name; }
     return NextResponse.json({ success: true, data: result.rows });
   } catch (error) {
     console.error('[Staff] GET error:', error);

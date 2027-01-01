@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.11.0 — 2027-01-01 — Payroll: monthly pay runs with PAYE, NSSF and local service tax, advances, payslips, My Pay, and the cost in Accounting. ENCRYPTION_KEY may be any text of 16 characters or more
+
 ## 1.10.0 — 2027-01-01 — Work contracts and NDAs for every kind of worker: each clause can be changed, PDF with a QR code, signatures filled in or left blank
 
 ## 1.9.0 — 2027-01-01 — SMS in Jeton, through EgoSMS, Africa's Talking, UgaText or Yoola, with a backup provider

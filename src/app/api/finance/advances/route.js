@@ -14,7 +14,7 @@ export async function GET(request) {
     const offset = parseInt(searchParams.get('offset')) || 0;
 
     let q = `SELECT sa.*,
-                        s.first_name, s.last_name, s.email,
+                        s.name AS staff_name, s.email,
                         u.email as approved_by_email
                  FROM salary_advances sa
                  LEFT JOIN staff s ON s.id = sa.staff_id

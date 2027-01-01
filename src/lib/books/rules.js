@@ -15,6 +15,8 @@ export const CHART = [
   ['2100', 'Paid in advance by customers', 'liability', 'advance'],
   ['2200', 'Loans to repay', 'liability', 'loans'],
   ['2300', 'Taxes to pay', 'liability', 'taxes'],
+  ['2310', 'NSSF to pay', 'liability', 'nssf'],
+  ['2400', 'Salaries to pay', 'liability', 'pay_owed'],
   ['2900', 'Money not yet explained', 'liability', 'unexplained'],
   ['3000', 'Share capital', 'equity', 'capital'],
   ['3100', 'Opening balances', 'equity', 'opening'],
