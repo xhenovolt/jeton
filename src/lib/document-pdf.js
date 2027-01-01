@@ -21,9 +21,8 @@
  * so a browser's own "Save as PDF" produces the same layout. What is lost is
  * server-side generation, not quality.
  *
- * To enable PDFs in production, install `puppeteer-core` and
- * `@sparticuz/chromium` and set PUPPETEER_EXECUTABLE_PATH; `resolveLauncher`
- * below already prefers that path when it is configured.
+ * On Vercel the browser comes from `@sparticuz/chromium`, as in DRAIS. Its
+ * files are listed per route in next.config.mjs (outputFileTracingIncludes).
  */
 
 let probe = null;   // { ok: boolean, reason?: string }
@@ -39,6 +38,15 @@ async function resolveLauncher() {
 
   const explicit = process.env.PUPPETEER_EXECUTABLE_PATH?.trim();
   if (explicit) return { puppeteer, executablePath: explicit };
+
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      const chromium = (await import('@sparticuz/chromium')).default;
+      return { puppeteer, executablePath: await chromium.executablePath(), args: chromium.args };
+    } catch (e) {
+      return { puppeteer, executablePath: null, missing: e.message.split('\n')[0] };
+    }
+  }
 
   try {
     const fs = await import('fs');
@@ -65,7 +73,7 @@ export async function pdfAvailable({ force = false } = {}) {
   }
 
   try {
-    const { puppeteer, executablePath, missing } = await resolveLauncher();
+    const { puppeteer, executablePath, missing, args } = await resolveLauncher();
     if (!executablePath) {
       probe = {
         ok: false,
@@ -78,7 +86,7 @@ export async function pdfAvailable({ force = false } = {}) {
     const browser = await puppeteer.launch({
       headless: true,
       executablePath,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      args: args ?? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
     await browser.close();
     probe = { ok: true };
@@ -100,13 +108,13 @@ export async function renderPdf(html, { landscape = false, title = 'Document' } 
   const avail = await pdfAvailable();
   if (!avail.ok) return { ok: false, reason: avail.reason };
 
-  const { puppeteer, executablePath } = await resolveLauncher();
+  const { puppeteer, executablePath, args } = await resolveLauncher();
   let browser;
   try {
     browser = await puppeteer.launch({
       headless: true,
       executablePath,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      args: args ?? ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
     const page = await browser.newPage();
 

@@ -254,6 +254,12 @@ export async function generateDocument({
   isSuperadmin = false,
   canIssueExceptional = false,
   allowMissing = false,
+  // A paper whose text was written and checked elsewhere (Contracts page):
+  // { title, html, manifest, data }. It is numbered, frozen and recorded here
+  // like every other document, but nothing is composed from the template.
+  prepared = null,
+  // Runs in the same transaction, after the document exists.
+  afterCreate = null,
 }) {
   if (!templateId) throw new DocumentValidationError('A template must be selected.');
 
@@ -312,13 +318,14 @@ export async function generateDocument({
     }
 
     // ── the data ────────────────────────────────────────────────────────────
-    const subjectData = await resolveSubjectData(subjectStaffId, tx);
+    const subjectData = prepared ? {} : await resolveSubjectData(subjectStaffId, tx);
 
     const resolvedData = {
       // Company and document context first, so a caller cannot override the
       // document's own identity with a placeholder of the same name.
       ...subjectData,
       ...(placeholderData ?? {}),
+      ...(prepared?.data ?? {}),
       recipient_name: recipientName,
       recipient_email: recipientEmail,
       recipient_phone: recipientPhone,
@@ -333,7 +340,7 @@ export async function generateDocument({
     }
 
     // ── compose ─────────────────────────────────────────────────────────────
-    const composed = await composeDocument({
+    const composed = prepared ? { ...prepared, errors: [], missing: [], warnings: [] } : await composeDocument({
       template,
       templateVersion: versionRow,
       profileId,
@@ -392,12 +399,17 @@ export async function generateDocument({
     }
 
     // ── freeze ──────────────────────────────────────────────────────────────
-    const fullHtml = await formatDocumentWithBranding(composed.html, branding, {
+    const fullHtml = await formatDocumentWithBranding(composed.html, prepared?.branding ?? branding, {
       includeQr: true,
       qrText: verificationUrl(uniqueId, token),
       documentId: uniqueId,
-      documentTitle: `${template.name} — ${recipientName}`,
+      documentTitle: `${prepared?.title ?? template.name} — ${recipientName}`,
     });
+
+    // A contract is never issued without the code that proves it is real.
+    if (prepared && !fullHtml.includes('class="doc-qr"')) {
+      throw new DocumentValidationError('The QR code could not be made, so the paper was not finished. Try again.');
+    }
 
     // Approval is a policy question. Without it a document goes straight to
     // approved so that existing single-step use keeps working.
@@ -424,8 +436,8 @@ export async function generateDocument({
          $21,$22,$23,$24,$25,$26,$27,$28,$29,$30
        ) RETURNING *`,
       [
-        templateId, versionRow.id, profileId, branding.id,
-        uniqueId, template.name, docType,
+        templateId, versionRow.id, profileId, prepared ? null : branding.id,
+        uniqueId, prepared?.title ?? template.name, docType,
         String(recipientName).trim(), recipientEmail, recipientPhone,
         subjectStaffId, subjectType, subjectId,
         JSON.stringify(placeholderData ?? {}),
@@ -443,7 +455,8 @@ export async function generateDocument({
 
     // Relational record of the clause versions, so "which live contracts
     // contain clause X v2?" is answerable.
-    await recordDocumentClauses(doc.id, composed.manifest, tx);
+    // The clauses of a prepared paper are not in the clause library.
+    if (!prepared) await recordDocumentClauses(doc.id, composed.manifest, tx);
 
     // A document that amends another supersedes it, rather than overwriting it.
     if (amendsDocumentId) {
@@ -482,6 +495,8 @@ export async function generateDocument({
         clause_count: composed.manifest.length,
       })]
     );
+
+    if (afterCreate) await afterCreate(tx, doc);
 
     return { document: doc, html: fullHtml, warnings: composed.warnings };
   });
@@ -577,10 +592,11 @@ export async function issueDocument({ documentId, userId, signatureParties = [],
          p.party_email ?? null, p.staff_id ?? null, p.is_required !== false, i]);
     }
 
+    // Signers may have been recorded before the approval (Contracts page).
     await tx(
       `UPDATE generated_documents
           SET lifecycle_status = 'issued',
-              signature_status = CASE WHEN $3 > 0 THEN 'pending' ELSE 'not_required' END,
+              signature_status = CASE WHEN $3 > 0 THEN 'pending' WHEN signature_status <> 'not_required' THEN signature_status ELSE 'not_required' END,
               issued_at = NOW(), issued_by = $2,
               approval_bypassed_by = COALESCE($4::uuid, approval_bypassed_by),
               approval_bypass_reason = COALESCE($5, approval_bypass_reason),

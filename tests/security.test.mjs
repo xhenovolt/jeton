@@ -31,7 +31,7 @@ const OPEN = {
   'version': 'version number',
   'health': 'is the server up',
 };
-const CHECK = /\b(requirePermission\w*|requireAuth|requireAdmin|requireSuperAdmin|verifyAuth|getSession|getCurrentUser\w*|validateSession)\s*\(/;
+const CHECK = /\b(requirePermission\w*|requireAuth|requireAdmin|requireSuperAdmin|verifyAuth|getSession|getCurrentUser\w*|validateSession|withRight)\s*\(/; // withRight (contracts) calls requirePermission itself
 
 test('every API route checks who is asking, or is on the open list', () => {
   const missing = routes

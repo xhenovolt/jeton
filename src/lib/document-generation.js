@@ -22,6 +22,7 @@
  *      lives in document-template-engine.js, which reports them.
  */
 
+import QRCode from 'qrcode';
 import crypto from 'crypto';
 import { escapeHtml } from '@/lib/document-template-engine.js';
 
@@ -153,39 +154,14 @@ export function isDocumentValid(doc) {
 /**
  * A real QR code, as inline SVG.
  *
- * `qrcode.react` is already a dependency; rendering it with
- * `renderToStaticMarkup` produces a self-contained vector QR that stays sharp
- * in print and needs no image hosting. The previous implementation embedded a
- * hard-coded 1x1 transparent PNG under the caption "Verify authenticity".
- *
- * The renderer is imported dynamically and cached: Next.js refuses a static
- * `react-dom/server` import inside a route module, and this file is reached
- * from several routes.
+ * Made with `qrcode`, which draws it without React. It used to be rendered with
+ * `qrcode.react`, but on the built server a route has its own copy of React, so
+ * that failed every time and documents were issued without their QR code.
  */
-let qrRenderer = null;
-
-async function loadQrRenderer() {
-  if (!qrRenderer) {
-    qrRenderer = (async () => {
-      const [{ createElement }, { renderToStaticMarkup }, { QRCodeSVG }] = await Promise.all([
-        import('react'),
-        import('react-dom/server'),
-        import('qrcode.react'),
-      ]);
-      // createElement, not a direct call: QRCodeSVG is a React component and
-      // may use hooks, which only work inside the renderer.
-      return (value, size) => renderToStaticMarkup(
-        createElement(QRCodeSVG, { value: String(value), size, level: 'M', marginSize: 0 })
-      );
-    })();
-  }
-  return qrRenderer;
-}
-
 export async function qrCodeSvg(text, size = 160) {
   try {
-    const renderQr = await loadQrRenderer();
-    return renderQr(text, size);
+    const svg = await QRCode.toString(String(text), { type: 'svg', errorCorrectionLevel: 'M', margin: 0 });
+    return svg.replace('<svg ', `<svg width="${size}" height="${size}" `);
   } catch (e) {
     // A document without its QR is still a valid document; a failed build is
     // not. Say so on the console rather than throwing.
@@ -198,6 +174,8 @@ export async function qrCodeSvg(text, size = 160) {
 export function publicBaseUrl() {
   const raw = process.env.APP_PUBLIC_URL?.trim()
     || process.env.NEXT_PUBLIC_APP_URL?.trim()
+    // Set by Vercel itself. Without it a QR code would point at localhost.
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`)
     || 'http://localhost:3000';
   return raw.replace(/\/+$/, '');
 }
@@ -221,13 +199,15 @@ function safeColor(value, fallback) {
   return /^#[0-9a-fA-F]{3,8}$/.test(v) || /^[a-zA-Z]{3,20}$/.test(v) ? v : fallback;
 }
 
-/** A URL safe to put in src=""; blocks javascript: and data: payloads. */
+/** A URL safe to put in src=""; blocks javascript: and every data: payload that is not a plain picture. */
 function safeUrl(value) {
   const v = String(value ?? '').trim();
   if (!v) return null;
   if (/^https?:\/\//i.test(v)) return v;
   if (/^\//.test(v)) return v;
-  // data: and javascript: are rejected — branding is user-editable.
+  // The company logo is saved as a data: picture. Anything that could carry
+  // markup or script is still rejected — branding is user-editable.
+  if (/^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v)) return v;
   return null;
 }
 

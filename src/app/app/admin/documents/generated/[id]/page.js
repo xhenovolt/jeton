@@ -68,7 +68,8 @@ export default function GeneratedDocumentDetailPage({ params }) {
 
   const verifyUrl = useMemo(() => {
     if (!doc?.unique_id || typeof window === 'undefined') return '';
-    return `${window.location.origin}/verify/${doc.unique_id}`;
+    // The page only answers with the token, which not everybody who opens this page may see.
+    return doc.verification_url || '';
   }, [doc]);
 
   const save = async () => {
@@ -353,7 +354,7 @@ export default function GeneratedDocumentDetailPage({ params }) {
               <div>Issued: {fmtDate(doc.generated_at)}</div>
               {doc.expires_at && <div>Expires: {fmtDate(doc.expires_at)}</div>}
               {isRevoked && <div className="text-red-700 font-semibold mt-1">REVOKED · {doc.revocation_reason || ''}</div>}
-              <div className="mt-2 break-all">Scan QR or visit: <span className="font-mono text-[10pt]">{verifyUrl}</span></div>
+              <div className="mt-2 break-all">{verifyUrl && <>Scan QR or visit: <span className="font-mono text-[10pt]">{verifyUrl}</span></>}</div>
             </div>
             {verifyUrl && (
               <div className="text-center shrink-0">

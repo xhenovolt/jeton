@@ -1,6 +1,6 @@
 {
   "name": "jeton",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,11 +8,12 @@
     "build": "next build",
     "start": "next start",
     "check:contrast": "node --input-type=module < scripts/check-contrast.js",
-    "test": "node --import ./tests/_resolve.mjs tests/template-engine.test.mjs && node --import ./tests/_resolve.mjs tests/clause-engine.test.mjs && node --import ./tests/_resolve.mjs tests/security.test.mjs && node --import ./tests/_resolve.mjs tests/drais-control.test.mjs && node --import ./tests/_resolve.mjs tests/signed-in-start.test.mjs && node --import ./tests/_resolve.mjs tests/books.test.mjs && node --import ./tests/_resolve.mjs tests/look.test.mjs && node --import ./tests/_resolve.mjs tests/drais-money.test.mjs && node --import ./tests/_resolve.mjs tests/client-schools.test.mjs && node --import ./tests/_resolve.mjs tests/database-page.test.mjs && node --import ./tests/_resolve.mjs tests/sms.test.mjs"
+    "test": "node --import ./tests/_resolve.mjs tests/template-engine.test.mjs && node --import ./tests/_resolve.mjs tests/clause-engine.test.mjs && node --import ./tests/_resolve.mjs tests/security.test.mjs && node --import ./tests/_resolve.mjs tests/drais-control.test.mjs && node --import ./tests/_resolve.mjs tests/signed-in-start.test.mjs && node --import ./tests/_resolve.mjs tests/books.test.mjs && node --import ./tests/_resolve.mjs tests/look.test.mjs && node --import ./tests/_resolve.mjs tests/drais-money.test.mjs && node --import ./tests/_resolve.mjs tests/client-schools.test.mjs && node --import ./tests/_resolve.mjs tests/database-page.test.mjs && node --import ./tests/_resolve.mjs tests/sms.test.mjs && node --import ./tests/_resolve.mjs tests/contracts.test.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.0",
+    "@sparticuz/chromium": "149.0.0",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "cloudinary": "^2.9.0",
@@ -25,6 +26,7 @@
     "next": "16.1.1",
     "pg": "^8.16.3",
     "puppeteer": "^25.0.2",
+    "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
