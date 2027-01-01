@@ -69,7 +69,7 @@ function Reports({ open }) {
             <div className="space-y-6"><Part title="What it owes" rows={r.balance.liabilities} total={r.balance.totalLiabilities} label="Total owed" open={open} />
               <Part title="What belongs to the owners" rows={r.balance.equity} total={r.balance.totalEquity} label="Total owners' share" open={open} />
               <Line strong label="Owed and owners' share together" value={r.balance.totalLiabilities + r.balance.totalEquity} /></div></div>}
-          {which === 'trial' && <Rows id={(x) => x.code} empty="Nothing in the books yet." rows={r.trial.rows.length ? [...r.trial.rows, { code: '', name: 'Total', debit: r.trial.debit, credit: r.trial.credit }] : []} cols={[
+          {which === 'trial' && <Rows id={(x) => x.code} empty="Nothing in Accounting yet." rows={r.trial.rows.length ? [...r.trial.rows, { code: '', name: 'Total', debit: r.trial.debit, credit: r.trial.credit }] : []} cols={[
             { label: 'Account', cell: (x) => <span className={x.code ? '' : 'font-semibold'}>{x.code} {x.name}</span> },
             { label: 'Debit', right: true, cell: (x) => (x.debit ? num(x.debit) : '–') }, { label: 'Credit', right: true, cell: (x) => (x.credit ? num(x.credit) : '–') }]} />}
         </Panel>)}</Loaded>
@@ -124,13 +124,13 @@ function Check({ load, mayChange, move }) {
     const clear = !['unexplained', 'noRate', 'late', 'notEntered', 'differences'].some((k) => d[k].length);
     return (
       <div className="space-y-4">
-        {clear && <Panel><p className="text-sm text-foreground">Nothing to check. Every money record is in the books, and each account agrees with them.</p></Panel>}
+        {clear && <Panel><p className="text-sm text-foreground">Nothing to check. Every money record is in Accounting, and each account agrees with them.</p></Panel>}
         <Found title="Money not yet explained" note="Typed in by hand, so Jeton cannot tell what it was. Until you choose, it counts as neither income nor expense." rows={d.unexplained} extra={mayChange ? (r) => <Button size="sm" onClick={() => move(r)}>Choose</Button> : null} />
-        <Found title="No exchange rate" note="Left out of the books until a rate for that day is added." rows={d.noRate} />
+        <Found title="No exchange rate" note="Left out of Accounting until a rate for that day is added." rows={d.noRate} />
         <Found title="Marked as done, but no money moved in any account" note="Record the money on the right account, or correct the status." rows={d.notEntered} />
-        <Found title="Dated before the books start" note="Recorded after the books were opened. If the opening balance did not include it, correct that under Settings." rows={d.late} />
-        {d.differences.length > 0 && <Panel flush title="Accounts that differ from the books" note="Usually the opening balance you typed, or a record listed above. Nothing is corrected by itself.">
-          <Rows id={(r) => r.id} rows={d.differences} cols={[{ label: 'Account', cell: (r) => r.name }, { label: 'Under Accounts', right: true, cell: (r) => `${r.currency} ${num(r.jeton)}` }, { label: 'In the books', right: true, cell: (r) => `${r.currency} ${num(r.books)}` }, { label: 'Difference', right: true, cell: (r) => `${r.currency} ${num(Math.round((r.jeton - r.books) * 100) / 100)}` }]} /></Panel>}
+        <Found title="Dated before accounting starts" note="Recorded after accounting started. If the opening balance did not include it, correct that under Settings." rows={d.late} />
+        {d.differences.length > 0 && <Panel flush title="Accounts that differ from Accounting" note="Usually the opening balance you typed, or a record listed above. Nothing is corrected by itself.">
+          <Rows id={(r) => r.id} rows={d.differences} cols={[{ label: 'Account', cell: (r) => r.name }, { label: 'Under Accounts', right: true, cell: (r) => `${r.currency} ${num(r.jeton)}` }, { label: 'In Accounting', right: true, cell: (r) => `${r.currency} ${num(r.books)}` }, { label: 'Difference', right: true, cell: (r) => `${r.currency} ${num(Math.round((r.jeton - r.books) * 100) / 100)}` }]} /></Panel>}
       </div>);
   }}</Loaded>;
 }
@@ -160,21 +160,21 @@ function Opening({ balances, start, yearStart = 1, first, onSaved }) {
   const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const { showToast } = useToast();
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setError(null);
-    try { await send('open', { startDate: form.start, yearStartMonth: Number(form.month), balances: balances.map((b) => ({ id: b.id, amount: Number(form.amounts[b.id] || 0) })) }); showToast(first ? 'The books are open' : 'Saved', 'success'); onSaved(); } catch (x) { setError(x); }
+    try { await send('open', { startDate: form.start, yearStartMonth: Number(form.month), balances: balances.map((b) => ({ id: b.id, amount: Number(form.amounts[b.id] || 0) })) }); showToast(first ? 'Accounting has started' : 'Saved', 'success'); onSaved(); } catch (x) { setError(x); }
     setBusy(false);
   };
   return (
     <form onSubmit={save} className="max-w-2xl space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        {first && <label className="text-sm font-medium text-foreground">The books start on<input type="date" required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} className={`${field} mt-1`} /><span className="mt-1 block text-xs font-normal text-muted-foreground">The first day of a month. This cannot be changed later.</span></label>}
+        {first && <label className="text-sm font-medium text-foreground">Accounting starts on<input type="date" required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} className={`${field} mt-1`} /><span className="mt-1 block text-xs font-normal text-muted-foreground">The first day of a month. This cannot be changed later.</span></label>}
         <label className="text-sm font-medium text-foreground">Financial year starts in<select value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} className={`${field} mt-1`}>{MONTHS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       </div>
       <div><h3 className="font-medium text-foreground">Real balance at the start of that day</h3>
         <p className="mb-2 text-sm text-muted-foreground">{first ? 'Filled in from Jeton’s own records. Compare each one with the bank statement or the phone, and correct it.' : 'Changing one adds a correcting entry. Nothing is rewritten.'}</p>
-        {balances.length ? balances.map((b) => <label key={b.id} className="flex items-center justify-between gap-4 py-1.5 text-sm text-foreground"><span className="min-w-0">{b.name} ({b.currency})</span><input type="number" step="0.01" required value={form.amounts[b.id] ?? ''} onChange={(e) => setForm({ ...form, amounts: { ...form.amounts, [b.id]: e.target.value } })} className={`${field} max-w-44 text-right`} /></label>) : <p className="text-sm text-muted-foreground">No money accounts yet. You can open the books now and add accounts later.</p>}
+        {balances.length ? balances.map((b) => <label key={b.id} className="flex items-center justify-between gap-4 py-1.5 text-sm text-foreground"><span className="min-w-0">{b.name} ({b.currency})</span><input type="number" step="0.01" required value={form.amounts[b.id] ?? ''} onChange={(e) => setForm({ ...form, amounts: { ...form.amounts, [b.id]: e.target.value } })} className={`${field} max-w-44 text-right`} /></label>) : <p className="text-sm text-muted-foreground">No money accounts yet. You can start accounting now and add accounts later.</p>}
       </div>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error.message}</p>}
-      <Button type="submit" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : first ? 'Open the books' : 'Save'}</Button>
+      <Button type="submit" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : first ? 'Start accounting' : 'Save'}</Button>
     </form>
   );
 }
@@ -190,7 +190,7 @@ function Settings({ settings, mayChange, superAdmin, setAsk, onSaved, turn }) {
           <Button disabled={!over} onClick={() => setAsk({ title: `Close ${name(next)}?`, text: 'Check the list under To check first. After closing, nothing can be added to that month.', button: 'Close month', path: 'close', done: 'Month closed' })}>{over ? `Close ${name(next)}` : `${name(next)} is not over yet`}</Button>
           {closed && superAdmin && <Button variant="outline" onClick={() => setAsk({ title: `Open ${name(new Date(`${closed}T12:00:00`))} again?`, text: 'Reports you have already given out for that month may change.', button: 'Open again', danger: true, path: 'close', body: () => ({ again: true }), done: 'Month opened again' })}>Open last closed month again</Button>}</div>}
       </Panel>
-      {mayChange && <Panel title="Opening balances" note={`The books started on ${day(settings.start_date)}.`}>{closed ? <p className="text-sm text-muted-foreground">Open the closed months again to correct these.</p> : <Loaded load={load}>{(d) => <Opening key={turn} balances={d.balances} start={settings.start_date} yearStart={settings.year_start_month} onSaved={onSaved} />}</Loaded>}</Panel>}
+      {mayChange && <Panel title="Opening balances" note={`Accounting started on ${day(settings.start_date)}.`}>{closed ? <p className="text-sm text-muted-foreground">Open the closed months again to correct these.</p> : <Loaded load={load}>{(d) => <Opening key={turn} balances={d.balances} start={settings.start_date} yearStart={settings.year_start_month} onSaved={onSaved} />}</Loaded>}</Panel>}
     </div>
   );
 }
@@ -234,8 +234,8 @@ function Open({ settings, reload }) {
     fields: [{ name: 'accountId', label: 'Account', type: 'select', required: true, options: [['', 'Choose an account'], ...chart.filter((a) => !a.money && a.is_active && a.role !== 'unexplained').map((a) => [a.id, `${a.code} ${a.name}`])], help: 'Money put in by an owner belongs under Share capital or Loans to repay, not income.' }] });
   return (
     <>
-      <Head title="Books" note={`Double-entry books since ${day(settings.start_date)}, made from what is recorded under Finance.`}>{mayChange && <Button onClick={() => setWriting(true)} disabled={!chart.length}><Plus className="mr-2 h-4 w-4" />Write an entry</Button>}</Head>
-      <div role="tablist" aria-label="Books" className="flex gap-1 overflow-x-auto border-b border-border">{TABS.map(([id, label]) => (
+      <Head title="Accounting" note={`Double-entry accounting since ${day(settings.start_date)}, made from what is recorded under Finance.`}>{mayChange && <Button onClick={() => setWriting(true)} disabled={!chart.length}><Plus className="mr-2 h-4 w-4" />Write an entry</Button>}</Head>
+      <div role="tablist" aria-label="Accounting" className="flex gap-1 overflow-x-auto border-b border-border">{TABS.map(([id, label]) => (
         <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}{id === 'check' && count > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">{count}</span>}</button>))}</div>
       {tab === 'reports' && <Reports key={turn} open={show} />}
       {tab === 'entries' && <Journal {...{ account, setAccount, chart, mayChange, setAsk, turn, move }} />}
@@ -249,13 +249,15 @@ function Open({ settings, reload }) {
 }
 
 export default function BooksPage() {
-  const load = useLoad('/api/books/state'); const { user, hasPermission } = usePermissions();
+  const [turn, setTurn] = useState(0); const load = useLoad(`/api/books/state?turn=${turn}`);
+  // New payments from DRAIS first, when that is switched on. Without it, or without a link to DRAIS, nothing happens.
+  useEffect(() => { sendJson('/api/drais/money', { action: 'pull', auto: true }).then((r) => { if (r.changed) setTurn((n) => n + 1); }, () => {}); }, []); const { user, hasPermission } = usePermissions();
   const mayOpen = user?.is_superadmin || user?.role === 'superadmin' || hasPermission('finance.manage');
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-      <Loaded load={load}>{(d) => (d.settings ? <Open settings={d.settings} reload={load.reload} /> : (
-        <><Head title="Open the books" note="Proper double-entry books, kept beside your records. Everything you have recorded stays as it is, and new money records go into the books by themselves." />
-          <Panel>{mayOpen ? <Opening first balances={d.balances} start="2027-01-01" onSaved={load.reload} /> : <p className="text-sm text-foreground">The books are not open yet. Somebody who manages finance has to open them.</p>}</Panel></>))}</Loaded>
+      <Loaded load={load}>{(d) => (d.settings ? <Open key={turn} settings={d.settings} reload={load.reload} /> : (
+        <><Head title="Start accounting" note="Proper double-entry accounting, kept beside your records. Everything you have recorded stays as it is, and new money records go into Accounting by themselves." />
+          <Panel>{mayOpen ? <Opening first balances={d.balances} start="2027-01-01" onSaved={load.reload} /> : <p className="text-sm text-foreground">Accounting has not started yet. Somebody who manages finance has to start it.</p>}</Panel></>))}</Loaded>
     </div>
   );
 }

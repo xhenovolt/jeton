@@ -1163,7 +1163,7 @@ export async function syncBalanceToLedger({ accountId = null, userId = null } = 
     return {
       ok: true, posted: false, provider_balance: providerBalance,
       book_balance: bookBalance, difference: 0, currency,
-      message: 'The books already match the provider balance.',
+      message: 'Jeton’s records already match the provider balance.',
     };
   }
 
@@ -1179,7 +1179,7 @@ export async function syncBalanceToLedger({ accountId = null, userId = null } = 
         currency,
         acct.id,
         `MarzPay balance reconciliation — provider held ${currency} ${providerBalance.toLocaleString()}, ` +
-          `books showed ${currency} ${bookBalance.toLocaleString()}. ` +
+          `Jeton’s records showed ${currency} ${bookBalance.toLocaleString()}. ` +
           `Adjustment covers activity on the wallet that was not recorded through Jeton.`,
         userId,
       ]
@@ -1199,7 +1199,7 @@ export async function syncBalanceToLedger({ accountId = null, userId = null } = 
     provider_balance: providerBalance, book_balance: bookBalance,
     difference, currency,
     message: `Posted an adjustment of ${currency} ${difference.toLocaleString()} so the ` +
-             `MarzPay wallet reads ${currency} ${providerBalance.toLocaleString()} in the books.`,
+             `MarzPay wallet reads ${currency} ${providerBalance.toLocaleString()} in Jeton’s records.`,
   };
 }
 

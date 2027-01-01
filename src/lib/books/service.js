@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import { query, withTransaction } from '@/lib/db.js';
 import { BOOKS_SCHEMA } from './schema.js';
-import { CHART, addDays, cents, dueShares, entriesFor, isDay, monthEnd, pair, problemWith, rateOn, roleOfCategory, tidy, today, yearStart } from './rules.js';
+import { CHART, addDays, cents, dueShares, entriesFor, isDay, monthEnd, pair, problemWith, rateOn, roleOfCategory, smsEntries, tidy, today, yearStart } from './rules.js';
 
 /** Something the person can put right; the message is shown to them. */
 export class BooksError extends Error {}
@@ -25,6 +25,13 @@ const audit = (tx, user, action, id, details) => tx(
 const ROWS = `SELECT l.id, l.account_id, l.amount, l.currency, l.source_type, l.source_id, l.description, l.entry_date::text, l.category, l.created_at,
     to_jsonb(l)->>'original_currency' AS original_currency, to_jsonb(l)->>'exchange_rate' AS exchange_rate, e.category AS expense_category
   FROM ledger l LEFT JOIN expenses e ON e.id = l.source_id`;
+const SINCE = ` WHERE l.entry_date >= $1 ORDER BY l.entry_date, l.created_at, l.id`;
+/** Money that came through DRAIS already says what it was for. In one statement, so a record is never read without it. */
+const withDrais = async (start) => {
+  try {
+    return await query(`${ROWS.replace('AS expense_category', `AS expense_category, d.role AS book_role, d.from_date::text AS covers_from, d.to_date::text AS covers_to, COALESCE(d.undone, FALSE) AS undone`)} LEFT JOIN drais_money_rows d ON d.ledger_id = l.id${SINCE}`, [start]);
+  } catch (e) { if (e?.code !== '42P01') throw e; return query(ROWS + SINCE, [start]); }
+};
 const ratesNow = () => optional(`SELECT from_currency AS currency, rate, effective_date::date::text AS date FROM exchange_rates WHERE to_currency = 'UGX' ORDER BY effective_date, created_at`);
 
 /** A day that can still be written on: the day itself, or the first open day after a closed month. */
@@ -86,9 +93,12 @@ export async function sync() {
   const s = await settings();
   if (!s) return null;
   // The day the books open covers everything before it, so only later records count.
-  const [{ rows }, rates, items] = await Promise.all([
-    query(`${ROWS} WHERE l.entry_date >= $1 ORDER BY l.entry_date, l.created_at, l.id`, [s.start_date]), ratesNow(), optional(`SELECT id, financial_class FROM items`),
+  const [{ rows: all }, rates, items] = await Promise.all([
+    withDrais(s.start_date), ratesNow(), optional(`SELECT id, financial_class FROM items`),
   ]);
+  // A corrected DRAIS record and the record that cancels it: both stay under Finance, neither counts here.
+  const undone = new Set(all.filter((r) => r.undone).map((r) => `ledger:${r.id}`)); const rows = all.filter((r) => !r.undone);
+  for (const r of all) if (r.undone && r.source_type.startsWith('transfer')) undone.add(`transfer:${r.source_id}`);
   const classOf = new Map(items.map((i) => [i.id, i.financial_class]));
   for (const r of rows) if (tidy(r.category) === 'item_acquisition') r.item_class = classOf.get(r.source_id) ?? null;
 
@@ -101,22 +111,40 @@ export async function sync() {
       new Map((await tx(`SELECT key, entry_id, mark FROM gl_sources`)).rows.map((r) => [r.key, r])),
     ];
     const byRole = Object.fromEntries(chart.map((a) => [a.role, a.id]));
-    const wanted = entriesFor(rows, { rates, money: (id) => banks.get(id), account: (x) => (x.role ? byRole[x.role] : chosen.get(x.category) ?? byRole[roleOfCategory(x.category)]) });
+    const sms = await smsMonths(tx, byRole);
+    const ofCategory = (category) => chosen.get(category) ?? byRole[roleOfCategory(category)];
+    // While SMS are counted as they are sent, buying them is paying ahead. Otherwise they would cost twice.
+    if (sms.from) for (const r of rows) if (!r.book_role && r.entry_date >= sms.from && (r.expense_category || r.source_type === 'expense') && ofCategory(tidy(r.expense_category ?? r.category)) === byRole.sms_cost) r.book_role = 'sms_ahead';
+    const account = (x) => (x.role ? byRole[x.role] : ofCategory(x.category));
+    const wanted = entriesFor(rows, { rates, money: (id) => banks.get(id), account });
+    for (const [key, e] of smsEntries(sms.months, account)) wanted.entries.set(key, e);
     // A record saved between reading the rows and taking the lock is simply posted next time; one that
     // somebody else already posted must not be reversed because our list is older.
     const live = new Set((await tx(`SELECT 'ledger:' || id AS k FROM ledger UNION SELECT 'transfer:' || source_id FROM ledger WHERE source_type LIKE 'transfer%' AND source_id IS NOT NULL`)).rows.map((r) => r.k));
     const w = writer(tx, now, null); const keep = []; const gone = [];
     for (const [key, old] of have) {
       const want = wanted.entries.get(key);
-      if (want ? want.mark === old.mark : live.has(key) && !rows.some((r) => key.endsWith(r.id) || key.endsWith(r.source_id))) continue;
+      if (want ? want.mark === old.mark : live.has(key) && !undone.has(key) && !rows.some((r) => key.endsWith(r.id) || key.endsWith(r.source_id))) continue;
       await reverse(tx, w, await family(tx, old.entry_id), want ? 'Changed' : 'Removed');
       if (!want) gone.push(key);
     }
+    // A school pays for a stretch of time, so DRAIS payments are spread over it from the start.
+    const covers = new Map(rows.filter((r) => r.covers_from && r.covers_to > r.covers_from && r.covers_to <= addDays(r.covers_from, 3660) && Number(r.amount) > 0).map((r) => [`ledger:${r.id}`, r])); const spread = [];
     for (const [key, e] of wanted.entries) {
       if (have.get(key)?.mark === e.mark) continue;
-      keep.push({ key, mark: e.mark, entry_id: w.add({ date: e.date, description: e.description, kind: 'money', source: key, lines: e.lines }) });
+      const id = w.add({ date: e.date, description: e.description, kind: 'money', source: key, lines: e.lines }); keep.push({ key, mark: e.mark, entry_id: id });
+      const c = covers.get(key);
+      if (c) {
+        const income = e.lines.find((l) => l.account === byRole[c.book_role]); const amount = income.credit;
+        w.add({ date: e.date, description: `Paid in advance for ${c.covers_from} to ${c.covers_to}: ${e.description}`, kind: 'spread', about: id, lines: pair(income.account, byRole.advance, amount) });
+        spread.push({ entry_id: id, income_account_id: income.account, amount, from_date: c.covers_from, to_date: c.covers_to });
+      }
     }
     await w.save();
+    if (spread.length) {
+      await tx(`INSERT INTO gl_spreads (entry_id, income_account_id, amount, from_date, to_date) SELECT entry_id, income_account_id, amount, from_date, to_date
+        FROM jsonb_to_recordset($1::jsonb) AS x(entry_id uuid, income_account_id uuid, amount numeric, from_date date, to_date date)`, [JSON.stringify(spread)]);
+    }
     if (gone.length) await tx(`DELETE FROM gl_sources WHERE key = ANY($1)`, [gone]);
     if (keep.length) {
       await tx(`INSERT INTO gl_sources (key, entry_id, mark) SELECT key, entry_id, mark FROM jsonb_to_recordset($1::jsonb) AS x(key text, entry_id uuid, mark text)
@@ -126,6 +154,20 @@ export async function sync() {
     return wanted.noRate;
   });
   return { noRate };
+}
+
+/** SMS sent per month when that cost is counted from DRAIS: { from, months }. Makes the account it needs the first time. */
+async function smsMonths(tx, byRole) {
+  if (!(await tx(`SELECT to_regclass('drais_money_setup') IS NOT NULL AS ok`)).rows[0].ok) return { from: null, months: [] };
+  const from = (await tx(`SELECT sms_from::text FROM drais_money_setup WHERE id = 1`)).rows[0]?.sms_from ?? null;
+  if (!from) return { from, months: [] };
+  if (!byRole.sms_ahead) {
+    const [code, name, type] = ['1400', 'SMS bought ahead', 'asset'];
+    byRole.sms_ahead = (await tx(
+      `INSERT INTO gl_accounts (code, name, type, role) SELECT n::text, $2, $3, 'sms_ahead' FROM generate_series($1::int, 1999) n
+        WHERE NOT EXISTS (SELECT 1 FROM gl_accounts WHERE code = n::text) ORDER BY n LIMIT 1 RETURNING id`, [code, name, type])).rows[0].id;
+  }
+  return { from, months: (await tx(`SELECT month, units, cost_each, complete FROM drais_money_sms WHERE month >= $1 ORDER BY month`, [from.slice(0, 7)])).rows };
 }
 
 /** Counts the finished months of income that was paid in advance. */
@@ -152,7 +194,7 @@ async function earn(tx, s, advance) {
 
 /** Each money account with what Jeton's own records say it held at the end of the day before `date`. */
 export async function balancesBefore(date) {
-  need(isDay(date), 'Choose the date the books start.');
+  need(isDay(date), 'Choose the date accounting starts.');
   return (await query(
     `SELECT a.id, a.name, a.type, a.currency, COALESCE(SUM(l.amount) FILTER (WHERE l.entry_date < $1), 0)::float AS amount
        FROM accounts a LEFT JOIN ledger l ON l.account_id = a.id GROUP BY a.id ORDER BY a.name`, [date])).rows;
@@ -167,7 +209,7 @@ export const openingNow = async () => (await query(
 export async function openBooks({ startDate, yearStartMonth = 1, balances }, user) {
   const before = await settings();
   const start = before?.start_date ?? startDate;
-  need(isDay(start) && start.endsWith('-01'), 'The books must start on the first day of a month.');
+  need(isDay(start) && start.endsWith('-01'), 'Accounting must start on the first day of a month.');
   need(start <= today(), 'The start date cannot be in the future.');
   const month = Number(yearStartMonth);
   need(Number.isInteger(month) && month >= 1 && month <= 12, 'Choose the month your financial year starts.');
@@ -178,7 +220,7 @@ export async function openBooks({ startDate, yearStartMonth = 1, balances }, use
     if (!before) {
       await tx(BOOKS_SCHEMA);
       const { rowCount } = await tx(`INSERT INTO gl_settings (id, start_date, year_start_month, opened_by) VALUES (1, $1, $2, $3) ON CONFLICT (id) DO NOTHING`, [start, month, user]);
-      need(rowCount, 'Somebody else has just opened the books. Refresh the page.');
+      need(rowCount, 'Somebody else has just started accounting. Refresh the page.');
       await tx(`INSERT INTO gl_accounts (code, name, type, role) SELECT code, name, type, role FROM jsonb_to_recordset($1::jsonb) AS x(code text, name text, type text, role text) ON CONFLICT (code) DO NOTHING`, [JSON.stringify(CHART)]);
     } else {
       need(!before.closed_through, 'Open the closed months again before correcting the opening balances.');
@@ -195,7 +237,7 @@ export async function openBooks({ startDate, yearStartMonth = 1, balances }, use
       const diff = (cents(b.amount) - cents(have.get(banks.get(b.id)) ?? 0)) / 100;
       if (!diff) continue;
       const rate = a.currency === 'UGX' ? 1 : rateOn(rates, a.currency, start);
-      need(rate, `There is no exchange rate for ${a.currency} on ${start}. Add one under Settings, then open the books.`);
+      need(rate, `There is no exchange rate for ${a.currency} on ${start}. Add one under Settings, then start accounting.`);
       w.add({ date: start, description: `${before ? 'Opening balance corrected' : 'Opening balance'}: ${a.name}`, kind: 'opening', lines: pair(banks.get(b.id), opening, diff * rate, { native: diff, currency: a.currency, rate }) });
     }
     await w.save();
@@ -262,7 +304,7 @@ async function choosable(tx, id) {
   need(UUID.test(id ?? ''), 'Choose an account.');
   const a = (await tx(`SELECT id, name, type, money_account_id, is_active FROM gl_accounts WHERE id = $1`, [id])).rows[0];
   need(a?.is_active, 'That account is not in use.');
-  need(!a.money_account_id, `${a.name} holds real money. Record money going in or out under Finance, and the books follow by themselves.`);
+  need(!a.money_account_id, `${a.name} holds real money. Record money going in or out under Finance, and Accounting follows by itself.`);
   return a;
 }
 
@@ -280,8 +322,8 @@ export async function writeEntry({ date, description, lines }, user) {
   return locked(async (tx) => {
     const s = (await tx(SETTINGS)).rows[0]; const text = String(description ?? '').trim();
     need(isDay(date), 'Choose a date.'); need(date <= today(), 'The date cannot be in the future.');
-    need(date >= s.start_date, `The books start on ${s.start_date}.`);
-    need(!s.closed_through || date > s.closed_through, `The books are closed up to ${s.closed_through}.`);
+    need(date >= s.start_date, `Accounting starts on ${s.start_date}.`);
+    need(!s.closed_through || date > s.closed_through, `Accounting is closed up to ${s.closed_through}.`);
     need(text, 'Say what this entry is for.');
     const clean = (lines ?? []).map((l) => ({ account: l.account, debit: cents(l.debit || 0) / 100, credit: cents(l.credit || 0) / 100 }));
     const wrong = problemWith(clean); need(!wrong, wrong);
@@ -323,7 +365,7 @@ export async function moveEntry({ id, accountId }, user) {
 /** Reverses a hand-written entry. Money records are corrected where they were recorded. */
 export const undoEntry = ({ id }, user) => locked(async (tx) => {
   const s = (await tx(SETTINGS)).rows[0]; const { e, list } = await liveEntry(tx, id);
-  need(e.kind === 'manual', 'This entry follows a money record. Correct it under Finance, and the books follow by themselves.');
+  need(e.kind === 'manual', 'This entry follows a money record. Correct it under Finance, and Accounting follows by itself.');
   const w = writer(tx, s, user); await reverse(tx, w, list, 'Reversed'); await w.save();
   await audit(tx, user, 'BOOKS_ENTRY_REVERSED', id, { description: e.description });
 });
@@ -410,12 +452,41 @@ export async function report(s, { from, to }) {
   };
 }
 
+/**
+ * Income for each product the company sells. A payment belongs to the system (or service) chosen on its deal; money that came
+ * through DRAIS belongs to the product chosen for that connection. Hand-written income has no product.
+ */
+export async function productIncome(s, { from, to }) {
+  const until = isDay(to) ? to : today(); const year = yearStart(until, s.year_start_month);
+  const since = isDay(from) ? from : year < s.start_date ? s.start_date : year;
+  need(since <= until, 'The first day must come before the last day.');
+  const [{ rows }, systems, drais] = await Promise.all([
+    query(
+      `WITH RECURSIVE tree AS (SELECT id, id AS root FROM gl_entries WHERE about IS NULL UNION ALL SELECT e.id, t.root FROM gl_entries e JOIN tree t ON e.about = t.id)
+       SELECT y.id AS system_id, COALESCE(y.name, v.name) AS product, l.metadata->>'drais' IS NOT NULL AS drais, a.name AS account, a.code, SUM(g.credit - g.debit)::float AS amount
+         FROM gl_lines g JOIN gl_accounts a ON a.id = g.account_id AND a.type = 'income' JOIN gl_entries e ON e.id = g.entry_id JOIN tree t ON t.id = e.id JOIN gl_entries r ON r.id = t.root
+         LEFT JOIN ledger l ON r.source = 'ledger:' || l.id LEFT JOIN payments p ON p.id = l.source_id LEFT JOIN deals d ON d.id = p.deal_id LEFT JOIN systems y ON y.id = d.system_id LEFT JOIN services v ON v.id = d.service_id
+        WHERE e.entry_date BETWEEN $1 AND $2 GROUP BY 1, 2, 3, 4, 5 HAVING SUM(g.credit - g.debit) <> 0 ORDER BY a.code`, [since, until]),
+    optional(`SELECT id, name FROM systems WHERE status <> 'archived' ORDER BY name`),
+    optional(`SELECT d.system_id, y.name FROM drais_money_setup d LEFT JOIN systems y ON y.id = d.system_id WHERE d.id = 1`),
+  ]);
+  const products = new Map(systems.map((y) => [y.id, { name: y.name, amount: 0, parts: [] }]));
+  for (const r of rows) {
+    const id = r.drais ? drais[0]?.system_id : r.system_id; const name = r.drais ? drais[0]?.name ?? 'DRAIS' : r.product;
+    const key = id ?? name ?? ''; if (!products.has(key)) products.set(key, { name: name ?? null, amount: 0, parts: [] });
+    const p = products.get(key); p.amount = (cents(p.amount) + cents(r.amount)) / 100;
+    const part = p.parts.find((x) => x.name === r.account); if (part) part.amount = (cents(part.amount) + cents(r.amount)) / 100; else p.parts.push({ name: r.account, amount: r.amount });
+  }
+  const list = [...products.values()].sort((a, b) => (a.name === null) - (b.name === null) || b.amount - a.amount || a.name.localeCompare(b.name));
+  return { from: since, to: until, products: list, total: list.reduce((n, p) => n + cents(p.amount), 0) / 100 };
+}
+
 /** Everything a person should look at. Nothing here is corrected by itself. */
 export async function toCheck(s, { noRate }) {
   const since = [s.start_date];
-  const [unexplained, late, payments, expenses, payouts, accountsNow] = await Promise.all([
+  const [unexplained, late, payments, expenses, payouts, accountsNow, matched] = await Promise.all([
     query(
-      `SELECT r.id, r.entry_date::text AS date, r.description, SUM(l.credit - l.debit)::float AS amount
+      `SELECT r.id, r.source, r.entry_date::text AS date, r.description, SUM(l.credit - l.debit)::float AS amount
          FROM gl_entries r JOIN gl_entries e ON e.id = r.id OR (e.about = r.id AND e.kind <> 'reversal')
          JOIN gl_lines l ON l.entry_id = e.id JOIN gl_accounts a ON a.id = l.account_id AND a.role = 'unexplained'
         WHERE r.kind = 'money' AND NOT EXISTS (SELECT 1 FROM gl_entries x WHERE x.about = r.id AND x.kind = 'reversal')
@@ -429,9 +500,12 @@ export async function toCheck(s, { noRate }) {
       `SELECT a.id, a.name, a.currency, COALESCE((SELECT SUM(amount) FROM ledger WHERE account_id = a.id), 0)::float AS jeton,
           COALESCE((SELECT SUM(l.native_amount) FROM gl_lines l JOIN gl_accounts g ON g.id = l.account_id WHERE g.money_account_id = a.id), 0)::float AS books
         FROM accounts a ORDER BY a.name`),
+    // A withdrawal from DRAIS and the deposit somebody typed in for it: two halves of one move.
+    optional(`SELECT 'ledger:' || r.ledger_id AS a, 'ledger:' || (d.choice->>'ledger') AS b FROM drais_money d JOIN drais_money_rows r ON r.key = d.key AND r.part = 'out' AND NOT r.undone WHERE d.choice->>'kind' = 'matched'`),
   ]);
+  const open = new Set(unexplained.rows.map((r) => r.source)); const paired = new Set(matched.filter((m) => open.has(m.a) && open.has(m.b)).flatMap((m) => [m.a, m.b]));
   return {
-    unexplained: unexplained.rows, noRate: noRate.map((r) => ({ id: r.id, date: r.entry_date, description: r.description, amount: Number(r.amount), currency: r.original_currency && r.original_currency !== 'UGX' ? r.original_currency : r.currency })),
+    unexplained: unexplained.rows.filter((r) => !paired.has(r.source)), noRate: noRate.map((r) => ({ id: r.id, date: r.entry_date, description: r.description, amount: Number(r.amount), currency: r.original_currency && r.original_currency !== 'UGX' ? r.original_currency : r.currency })),
     late: late.rows, notEntered: [...payments.rows.map((r) => ({ ...r, what: 'Payment' })), ...expenses.rows.map((r) => ({ ...r, what: 'Expense' })), ...payouts.map((r) => ({ ...r, what: 'Staff pay' }))],
     differences: accountsNow.rows.filter((a) => cents(a.jeton) !== cents(a.books)),
   };

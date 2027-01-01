@@ -10,9 +10,9 @@ const answer = (data, status = 200) => NextResponse.json(data, { status, headers
 const failed = (e) => {
   if (e instanceof books.BooksError) return answer({ error: e.message }, 400);
   // P0001 is a rule the database itself keeps; its text is written for people.
-  if (e?.code === 'P0001') return answer({ error: e.message }, 409);
+  if (e?.code === 'P0001') return answer({ error: e.message.replace('The books are', 'Accounting is').replace('The books start', 'Accounting starts').replace('in the books', 'in Accounting').replace('is not open yet', 'has not started yet') }, 409);
   console.error('[books]', e?.message);
-  return answer({ error: 'The books could not be reached. Nothing was changed. Try again.' }, 500);
+  return answer({ error: 'Accounting could not be reached. Nothing was changed. Try again.' }, 500);
 };
 
 const READ = {
@@ -22,6 +22,7 @@ const READ = {
   },
   opening: async () => { const s = await books.settings(); return { settings: s, balances: await books.openingNow() }; },
   report: async (q, s) => books.report(s, q),
+  products: async (q, s) => books.productIncome(s, q),
   entries: async (q) => books.entries(q),
   check: async (q, s, done) => books.toCheck(s, done),
   accounts: async () => ({ accounts: await books.accounts(), categories: await books.categories() }),
@@ -39,7 +40,7 @@ export async function GET(request, { params }) {
   try {
     if (what === 'state') return answer(await READ.state(q));
     const done = await books.sync();
-    if (!done) return answer({ error: 'The books are not open yet.' }, 409);
+    if (!done) return answer({ error: 'Accounting has not started yet.' }, 409);
     return answer(await READ[what](q, await books.settings(), done));
   } catch (e) { return failed(e); }
 }
@@ -53,7 +54,7 @@ export async function POST(request, { params }) {
   if (!body || typeof body !== 'object') return answer({ error: 'Nothing was sent.' }, 400);
   if (what === 'close' && body.again && perm.auth.role !== 'superadmin') return answer({ error: 'Only a super admin can open a closed month again.' }, 403);
   try {
-    if (what !== 'open' && !(await books.settings())) return answer({ error: 'The books are not open yet.' }, 409);
+    if (what !== 'open' && !(await books.settings())) return answer({ error: 'Accounting has not started yet.' }, 409);
     return answer({ ok: true, id: (await CHANGE[what](body, perm.auth.userId)) ?? undefined });
   } catch (e) { return failed(e); }
 }

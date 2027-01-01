@@ -183,7 +183,8 @@ export const menuItems = [
     module: 'finance',
     submenu: [
       { label: 'Overview', href: '/app/finance', description: 'Financial dashboard', permission: 'finance.view' },
-      { label: 'Books', href: '/app/finance/books', description: 'Profit, balance sheet and journal', permission: 'finance.view' },
+      { label: 'Accounting', href: '/app/finance/books', description: 'Profit, balance sheet and journal', permission: 'finance.view' },
+      { label: 'Income by Product', href: '/app/finance/products', description: 'What each product brings in, and DRAIS payments', permission: 'finance.view' },
       { label: 'Accounts', href: '/app/finance/accounts', description: 'Bank and cash accounts', permission: 'accounts.view' },
       { label: 'Ledger', href: '/app/finance/ledger', description: 'Transaction history', permission: 'finance.view' },
       { label: 'Expenses', href: '/app/finance/expenses', description: 'Track spending', permission: 'expenses.view' },

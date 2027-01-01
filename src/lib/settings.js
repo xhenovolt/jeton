@@ -19,7 +19,7 @@ export const SETTING_DEFINITIONS = {
     default: 'false',
     label: 'Allow deleting deals that have payments',
     description:
-      'Off (recommended): a deal with recorded payments cannot be deleted, so revenue always traces back to a deal. On: deleting such a deal also permanently removes its payments, ledger entries and invoices, so the books stay balanced — but that money history is gone for good.',
+      'Off (recommended): a deal with recorded payments cannot be deleted, so revenue always traces back to a deal. On: deleting such a deal also permanently removes its payments, ledger entries and invoices, so the accounts stay balanced — but that money history is gone for good.',
     group: 'deals',
   },
 };

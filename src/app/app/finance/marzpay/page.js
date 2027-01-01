@@ -206,7 +206,7 @@ export default function MarzPayPage() {
     const p = acct?.provider;
     const books = acct?.books?.ledger_total ?? 0;
     if (p?.balance && !confirm(
-      `MarzPay holds ${fmt(p.balance.raw, p.balance.currency)} but the books show ${fmt(books)}.\n\n` +
+      `MarzPay holds ${fmt(p.balance.raw, p.balance.currency)} but Jeton’s records show ${fmt(books)}.\n\n` +
       `Post the difference as an adjustment so the MarzPay Wallet account matches the provider? ` +
       `This covers wallet activity that did not go through Jeton.`
     )) return;
@@ -916,8 +916,8 @@ export default function MarzPayPage() {
                           ? 'text-emerald-800 dark:text-emerald-300'
                           : 'text-amber-900 dark:text-amber-200'}`}>
                           {matched
-                            ? 'The books match the MarzPay balance'
-                            : `The books are out by ${fmt(gap, acct.provider.balance.currency)}`}
+                            ? 'Jeton’s records match the MarzPay balance'
+                            : `Jeton’s records are out by ${fmt(gap, acct.provider.balance.currency)}`}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
                           MarzPay holds {fmt(providerBal, acct.provider.balance.currency)} ·
@@ -936,7 +936,7 @@ export default function MarzPayPage() {
                         <button onClick={syncBalance} disabled={syncing}
                           className="flex items-center gap-1.5 text-sm bg-amber-600 text-white px-3 py-1.5 rounded-lg hover:bg-amber-700 disabled:opacity-50 shrink-0">
                           {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookOpen className="w-3.5 h-3.5" />}
-                          {syncing ? 'Posting…' : 'Match the books'}
+                          {syncing ? 'Posting…' : 'Match Jeton’s records'}
                         </button>
                       )}
                     </div>

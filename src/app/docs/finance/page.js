@@ -30,7 +30,7 @@ export default function FinancePage() {
         <section>
           <h2 className="text-xl font-semibold text-foreground mb-4">Chart of Accounts</h2>
           <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-            Your chart of accounts is the backbone of your financial records. Every transaction is assigned to at least two accounts (debit and credit). Jeton creates the accounts when the books are opened, and you can add your own at any time.
+            Your chart of accounts is the backbone of your financial records. Every transaction is assigned to at least two accounts (debit and credit). Jeton creates the accounts when accounting starts, and you can add your own at any time.
           </p>
           <div className="border border-border rounded-xl overflow-hidden">
             <table className="w-full text-sm">
@@ -57,15 +57,25 @@ export default function FinancePage() {
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold text-foreground mb-4">The Books</h2>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Accounting</h2>
           <ol className="space-y-3 text-sm text-muted-foreground">
-            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">1.</span>Go to <strong className="text-foreground">Finance → Books</strong>, compare each opening balance with the bank statement or the phone, and press Open the books</li>
-            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">2.</span>Record payments, expenses and transfers as before. They go into the books by themselves</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">1.</span>Go to <strong className="text-foreground">Finance → Accounting</strong>, compare each opening balance with the bank statement or the phone, and press Start accounting</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">2.</span>Record payments, expenses and transfers as before. They go into Accounting by themselves</li>
             <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">3.</span>Look at To check now and then. It lists money that Jeton cannot place and accounts that do not agree</li>
             <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">4.</span>When a customer pays for many months, find the payment in the Journal and press Spread over months</li>
             <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">5.</span>Close each month when it is finished. A record added later for that month then counts on the first open day</li>
           </ol>
-          <p className="mt-4 text-sm text-muted-foreground leading-relaxed">Entries are never changed or deleted. A mistake is corrected with an equal and opposite entry. The books do not yet work out depreciation, tax, or changes in the value of foreign money you hold.</p>
+          <p className="mt-4 text-sm text-muted-foreground leading-relaxed">Entries are never changed or deleted. A mistake is corrected with an equal and opposite entry. Accounting does not yet work out depreciation, tax, or changes in the value of foreign money you hold.</p>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold text-foreground mb-4">Income by Product</h2>
+          <ol className="space-y-3 text-sm text-muted-foreground">
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">1.</span>Choose the system on each deal. Its payments then count for that product under <strong className="text-foreground">Finance → Income by Product</strong></li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">2.</span>For DRAIS, open the DRAIS payments tab and switch it on once. School payments, MarzPay fees, staff pay and bills are then recorded by themselves, each one once</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">3.</span>When DRAIS cannot say where money is, it waits for you under Waiting for you. Jeton can remember your answer</li>
+            <li className="flex gap-3"><span className="font-bold text-foreground min-w-5">4.</span>Look at MarzPay and Jeton compared now and then. Nothing is corrected by itself</li>
+          </ol>
         </section>
 
         <section>

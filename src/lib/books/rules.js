@@ -10,6 +10,7 @@ export const CHART = [
   ['1100', 'Customers owe us', 'asset', 'receivable'],
   ['1200', 'Equipment', 'asset', 'equipment'],
   ['1300', 'Advances and loans to staff', 'asset', 'staff_loans'],
+  ['1400', 'SMS bought ahead', 'asset', 'sms_ahead'],
   ['2000', 'We owe suppliers', 'liability', 'payable'],
   ['2100', 'Paid in advance by customers', 'liability', 'advance'],
   ['2200', 'Loans to repay', 'liability', 'loans'],
@@ -75,7 +76,7 @@ export function inUgx(row, rates) {
   return { ugx: money(amount), rate: 1 };
 }
 
-const markOf = (...rows) => JSON.stringify(rows.map((r) => [r.id, String(Number(r.amount)), r.currency, r.original_currency ?? null, r.account_id, r.entry_date, tidy(r.expense_category ?? r.category), r.item_class ?? null]));
+const markOf = (...rows) => JSON.stringify(rows.map((r) => [r.id, String(Number(r.amount)), r.currency, r.original_currency ?? null, r.account_id, r.entry_date, tidy(r.expense_category ?? r.category), r.item_class ?? null, ...(r.book_role ? [r.book_role] : [])]));
 
 /** One entry between two accounts. `amount` above zero: money went into `into`. */
 export function pair(into, from, amount, extra = {}) {
@@ -88,6 +89,7 @@ export function pair(into, from, amount, extra = {}) {
 
 /** Where the other side of a single money record belongs: a role, or { category } to look up. */
 function otherSide(row) {
+  if (row.book_role) return { role: row.book_role }; // already known, such as money that came through DRAIS
   const t = row.source_type;
   if (row.expense_category || t === 'expense' || t === 'reversal' || (t === 'adjustment' && tidy(row.category) === 'operations')) {
     if (row.item_class && row.item_class !== 'asset') return { category: 'other' };
@@ -177,4 +179,18 @@ export function problemWith(lines) {
     sum += d - c;
   }
   return sum ? `The two sides must be equal. They differ by UGX ${Math.abs(sum / 100).toLocaleString('en-US')}.` : null;
+}
+
+/** The months of SMS whose cost can be counted: over, fully known, and with a price. One entry each, on the last day. */
+export function smsEntries(months, account) {
+  const entries = new Map();
+  for (const m of months) {
+    const amount = money(Number(m.units) * Number(m.cost_each));
+    if (!m.complete || !(amount > 0)) continue;
+    entries.set(`drais-sms:${m.month}`, {
+      date: monthEnd(`${m.month}-01`), mark: JSON.stringify([Number(m.units), Number(m.cost_each)]),
+      description: `SMS sent in ${m.month}: ${Number(m.units).toLocaleString('en-US')} at UGX ${Number(m.cost_each)} each`, lines: pair(account({ role: 'sms_cost' }), account({ role: 'sms_ahead' }), amount),
+    });
+  }
+  return entries;
 }

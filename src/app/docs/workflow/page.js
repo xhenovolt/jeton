@@ -25,7 +25,7 @@ export default function WorkflowPage() {
         </div>
         <h1 className="text-3xl font-bold text-foreground mb-3">Business Workflow</h1>
         <p className="text-muted-foreground text-lg leading-relaxed">
-          The complete lifecycle — from first contact with a prospect to revenue on your books.
+          The complete lifecycle — from first contact with a prospect to revenue in your accounts.
         </p>
       </div>
 

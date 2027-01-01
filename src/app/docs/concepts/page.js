@@ -96,7 +96,7 @@ export default function ConceptsPage() {
           <div className="flex gap-4"><span className="text-red-600 w-24">CREDIT</span><span className="text-foreground">Revenue Account -$5,000</span></div>
         </div>
         <p className="text-sm text-muted-foreground mt-3">
-          Debits always equal credits, ensuring your books are always balanced. See the <Link href="/docs/finance" className="text-primary hover:underline">Finance guide</Link> for details.
+          Debits always equal credits, ensuring your accounts are always balanced. See the <Link href="/docs/finance" className="text-primary hover:underline">Finance guide</Link> for details.
         </p>
       </ConceptCard>
 
