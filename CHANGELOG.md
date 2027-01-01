@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.7.0 — 2027-01-01 — Schools belong to clients, school details, payments and history in Jeton, and a confirmation SMS. Adding a client works again
+
 ## 1.6.1 — 2027-01-01 — Many open tabs no longer use up the database connections and freeze Jeton
 
 ## 1.6.0 — 2027-01-01 — DRAIS payments, fees, withdrawals, staff pay and bills recorded once by themselves; income for every product the company sells; "Books" is now called "Accounting"

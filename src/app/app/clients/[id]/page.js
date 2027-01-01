@@ -6,6 +6,24 @@ import { ArrowLeft, Building2, Mail, Phone, Globe, Handshake, Plus } from 'lucid
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { formatCurrency } from '@/lib/format-currency';
 import Link from 'next/link';
+import { Panel, Rows, day, ugx, useLoad } from '@/components/drais-control/kit';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { Button } from '@/components/ui/button';
+
+/** The DRAIS schools of this client. */
+function Schools({ clientId }) {
+  const load = useLoad(`/api/drais/clients?client=${clientId}`); const { hasPermission, user } = usePermissions();
+  const may = (p) => !!user?.is_superadmin || hasPermission(p); const open = may('drais.view');
+  if (!load.data || (!load.data.schools.length && !open)) return load.error ? <p role="alert" className="text-sm text-muted-foreground">Its DRAIS schools could not be loaded: {load.error.message}</p> : null;
+  const list = load.data.schools;
+  return (
+    <Panel title="Schools in DRAIS" flush actions={may('drais.control') && <Link href={`/app/dashboard/drais/control/schools?client=${clientId}`}><Button size="sm" variant="outline">Add a school</Button></Link>}>
+      <Rows rows={list} id={(s) => s.id} empty="None. To link a school that is already in DRAIS, open it under DRAIS Control and choose this client." cols={[
+        { label: 'School', cell: (s) => (open ? <Link className="font-medium text-primary hover:underline" href={`/app/dashboard/drais/control/schools/${s.id}`}>{s.name}</Link> : s.name) },
+        ...(list.some((s) => s.paid != null) ? [{ label: 'Last paid', cell: (s) => day(s.lastPaid) }, { label: 'Paid, as recorded in Jeton', right: true, cell: (s) => ugx(s.paid) }] : [])]} />
+    </Panel>
+  );
+}
 
 export default function ClientDetailPage() {
   const { id } = useParams();
@@ -78,6 +96,8 @@ export default function ClientDetailPage() {
           </div>
         </div>
       </div>
+
+      <Schools clientId={id} />
 
       <div className="bg-card rounded-xl border p-5">
         <h3 className="font-semibold text-foreground mb-3">Deals ({deals.length})</h3>

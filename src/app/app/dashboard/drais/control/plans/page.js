@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Ask, Head, Loaded, Panel, Pick, Pill, Rows, day, num, ugx, useDrais, useMe, words } from '@/components/drais-control/kit';
 import { Button } from '@/components/ui/button';
 
-const SWITCHES = { subscription_sms_reminders: ['Remind schools by SMS before their subscription ends', 'Reminders by SMS'], subscription_stop_expired_sms: ['Stop SMS for schools whose subscription has ended', 'Stop SMS when expired'] };
+const SWITCHES = { subscription_sms_reminders: ['Remind schools by SMS before their subscription ends', 'Reminders by SMS'], subscription_stop_expired_sms: ['Stop SMS for schools whose subscription has ended', 'Stop SMS when expired'],
+  subscription_sms_confirmation: ['Confirm by SMS when you start or renew a subscription', 'Confirmation by SMS'] };
 const CYCLES = [['monthly', 'Monthly'], ['termly', 'Termly'], ['annual', 'Yearly'], ['one_time', 'Once']];
 
 export default function Plans() {

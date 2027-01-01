@@ -21,7 +21,7 @@ async function call(url, options) {
   let res;
   try { res = await fetch(url, { cache: 'no-store', ...options }); } catch { throw Object.assign(new Error('No connection to Jeton. Check the internet and try again.'), { unsure: true }); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `The server answered ${res.status}`), { status: res.status, unsure: res.status >= 502, needs2fa: data.needs2fa });
+  if (!res.ok) throw Object.assign(new Error(data.error || `The server answered ${res.status}`), { status: res.status, unsure: res.status >= 502, needs2fa: data.needs2fa, code: data.code });
   return data;
 }
 export const getJson = (url) => call(url);
@@ -182,6 +182,7 @@ export function Ask({ ask, onClose, onDone }) {
     <Modal isOpen onClose={busy ? () => {} : onClose} title={ask.title} size="sm">
       {shown ? <div className="space-y-4 text-sm text-foreground">{shown}<Button className="w-full" onClick={onClose}>Close</Button></div> : (
         <form onSubmit={go} className="space-y-4">
+          {ask.warning && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">{ask.warning}</p>}
           {ask.text && <p className="text-sm text-muted-foreground">{ask.text}</p>}
           {(ask.fields ?? []).map((f) => (
             <label key={f.name} className="block text-sm font-medium text-foreground">{f.label}
