@@ -1,14 +1,16 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/events?event_type=&entity_type=&entity_id=&limit=&page=
 export async function GET(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-
     const { searchParams } = new URL(request.url);
+    // The whole feed needs the activity right. The history of one deal or system is part of that record's own page.
+    const perm = await requireAnyPermission(request, searchParams.get('entity_id') ? ['activity_logs.view', 'deals.view', 'systems.view'] : ['activity_logs.view']);
+    if (perm instanceof NextResponse) return perm;
+
     const event_type  = searchParams.get('event_type');
     const entity_type = searchParams.get('entity_type');
     const entity_id   = searchParams.get('entity_id');
@@ -54,8 +56,9 @@ export async function GET(request) {
 // POST /api/events — manual event logging (admin use / testing)
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.events.add);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const { event_type, entity_type, entity_id, description, metadata } = await request.json();
     if (!event_type) return NextResponse.json({ success: false, error: 'event_type is required' }, { status: 400 });

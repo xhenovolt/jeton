@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { fetchWithAuth } from '@/lib/fetch-client';
+import { fetchWithAuth, requestOk, requestError } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { confirmDelete } from '@/lib/confirm';
 
 const STAGE_COLORS = [
@@ -40,6 +42,10 @@ export default function PipelinePage() {
   };
   const [form, setForm] = useState(emptyForm);
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
+  const mayAdd = hasAnyPermission(RIGHTS.pipeline.add);
+  const mayChange = hasAnyPermission(RIGHTS.pipeline.change);
+  const mayRemove = hasAnyPermission(RIGHTS.pipeline.remove);
 
   const fetchPipeline = useCallback(async () => {
     try {
@@ -47,9 +53,9 @@ export default function PipelinePage() {
       if (res.success) {
         setEntries(res.data || []);
         setStages(res.stages || []);
-        setStageStats(res.stage_stats || []);
+        setStageStats(res.stageStats || []);
         setAnalytics(res.analytics || {});
-        setConversionRates(res.conversion_rates || []);
+        setConversionRates(res.conversions || []);
       }
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -72,7 +78,7 @@ export default function PipelinePage() {
         prospect_id: form.prospect_id || null,
         system_id: form.system_id || null,
         assigned_to: form.assigned_to || null,
-        estimated_value: form.estimated_value ? Number(form.estimated_value) : null,
+        expected_value: form.estimated_value ? Number(form.estimated_value) : null,
       };
       const res = await fetchWithAuth('/api/pipeline', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -86,24 +92,26 @@ export default function PipelinePage() {
 
   const moveStage = async (entryId, newStageId) => {
     try {
-      await fetchWithAuth('/api/pipeline', {
+      const res = await fetchWithAuth('/api/pipeline', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: entryId, stage_id: newStageId }),
+        body: JSON.stringify({ id: entryId, new_stage_id: newStageId }),
       });
+      if (!requestOk(res)) toast.error(requestError(res, 'The entry was not moved'));
       fetchPipeline();
     } catch (e) { console.error(e); }
   };
 
   const deleteEntry = async (id) => {
     if (!await confirmDelete('pipeline entry')) return;
-    await fetchWithAuth(`/api/pipeline?id=${id}`, { method: 'DELETE' });
+    const res = await fetchWithAuth(`/api/pipeline?id=${id}`, { method: 'DELETE' });
+    if (!requestOk(res)) { toast.error(requestError(res, 'The entry was not removed')); return; }
     toast.success('Removed from pipeline');
     fetchPipeline();
   };
 
   const getEntriesForStage = (stageId) => entries.filter(e => e.current_stage_id === stageId);
 
-  const getStatForStage = (stageId) => stageStats.find(s => s.stage_id === stageId) || { count: 0, total_value: 0 };
+  const getStatForStage = (stageId) => stageStats.find(s => s.id === stageId) || { count: 0, total_value: 0 };
 
   if (loading) return <div className="p-8 text-center opacity-60">Loading...</div>;
 
@@ -122,10 +130,10 @@ export default function PipelinePage() {
               {m.charAt(0).toUpperCase() + m.slice(1)}
             </button>
           ))}
-          <button onClick={() => setShowForm(!showForm)}
+          {mayAdd && <button onClick={() => setShowForm(!showForm)}
             className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium">
             {showForm ? 'Cancel' : '+ Add to Pipeline'}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -231,17 +239,17 @@ export default function PipelinePage() {
                         <div className="font-medium truncate">{entry.prospect_name || entry.company_name || 'Unknown'}</div>
                         <div className="text-xs opacity-50 mt-1 space-y-0.5">
                           {entry.system_name && <div>System: {entry.system_name}</div>}
-                          {entry.estimated_value && <div>Value: {formatCurrency(entry.estimated_value, entry.currency)}</div>}
+                          {entry.expected_value && <div>Value: {formatCurrency(entry.expected_value)}</div>}
                           {entry.assigned_to_name && <div>Owner: {entry.assigned_to_name}</div>}
                         </div>
                         <div className="flex items-center gap-1 mt-2">
-                          <select value={stage.id}
+                          <select value={stage.id} disabled={!mayChange}
                             onChange={e => moveStage(entry.id, e.target.value)}
                             className="text-xs border rounded px-1 py-0.5 bg-background flex-1">
                             {stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                           </select>
-                          <button onClick={() => deleteEntry(entry.id)}
-                            className="text-red-500 text-xs px-1 hover:bg-red-50 rounded dark:hover:bg-red-900/20">✕</button>
+                          {mayRemove && <button onClick={() => deleteEntry(entry.id)}
+                            className="text-red-500 text-xs px-1 hover:bg-red-50 rounded dark:hover:bg-red-900/20">✕</button>}
                         </div>
                       </div>
                     ))}
@@ -265,19 +273,19 @@ export default function PipelinePage() {
                 <div className="text-xs opacity-50 mt-0.5 flex gap-3 flex-wrap">
                   <span>Stage: {entry.stage_name}</span>
                   {entry.system_name && <span>System: {entry.system_name}</span>}
-                  {entry.estimated_value && <span>Value: {formatCurrency(entry.estimated_value, entry.currency)}</span>}
+                  {entry.expected_value && <span>Value: {formatCurrency(entry.expected_value)}</span>}
                   {entry.assigned_to_name && <span>Owner: {entry.assigned_to_name}</span>}
                   <span>Added: {new Date(entry.created_at).toLocaleDateString()}</span>
                 </div>
               </div>
               <div className="flex gap-2 items-center">
-                <select value={entry.current_stage_id}
+                <select value={entry.current_stage_id} disabled={!mayChange}
                   onChange={e => moveStage(entry.id, e.target.value)}
                   className="text-xs border rounded px-2 py-1 bg-background">
                   {stages.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
-                <button onClick={() => deleteEntry(entry.id)}
-                  className="text-red-500 text-xs px-2 py-1 hover:bg-red-50 rounded dark:hover:bg-red-900/20">Remove</button>
+                {mayRemove && <button onClick={() => deleteEntry(entry.id)}
+                  className="text-red-500 text-xs px-2 py-1 hover:bg-red-50 rounded dark:hover:bg-red-900/20">Remove</button>}
               </div>
             </div>
           ))}
@@ -317,11 +325,11 @@ export default function PipelinePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {conversionRates.map((cr, i) => (
                   <div key={i} className="border rounded-lg p-3">
-                    <div className="text-xs opacity-60 truncate">{cr.from_stage} → {cr.to_stage}</div>
+                    <div className="text-xs opacity-60 truncate">{cr.from_stage}</div>
                     <div className="text-xl font-bold mt-1">
-                      {Number(cr.rate || 0).toFixed(0)}%
+                      {Number(cr.entries_entered) ? Math.round((Number(cr.entries_left) / Number(cr.entries_entered)) * 100) : 0}%
                     </div>
-                    <div className="text-xs opacity-40">{cr.converted} of {cr.total} converted</div>
+                    <div className="text-xs opacity-40">{cr.entries_left} of {cr.entries_entered} moved on</div>
                   </div>
                 ))}
               </div>

@@ -61,7 +61,11 @@ export async function POST(req) {
  * Delete a specific session
  */
 export async function DELETE(req, { params }) {
-  const { sessionId } = await params;
+  const perm = await requirePermission(req, 'users.manage');
+  if (perm instanceof NextResponse) return perm;
+
+  const sessionId = (await params)?.sessionId ?? new URL(req.url).searchParams.get('sessionId');
+  if (!sessionId) return NextResponse.json({ error: 'sessionId is required' }, { status: 400 });
   
   try {
     const result = await pool.query(

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/bug-reports — List bugs with filtering
 export async function GET(request) {
@@ -75,8 +77,8 @@ export async function POST(request) {
 // PUT /api/bug-reports — Update bug status
 export async function PUT(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.bugs.change);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { id, status, assigned_developer } = body;

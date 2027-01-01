@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/systems/[id]/changes
 export async function GET(request, { params }) {
@@ -49,8 +49,8 @@ export async function POST(request, { params }) {
 // PATCH /api/systems/[id]/changes — update status of a change
 export async function PATCH(request, { params }) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.systems.change);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { change_id, status } = body;

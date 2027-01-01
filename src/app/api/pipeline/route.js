@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/pipeline — Full pipeline view with analytics
 export async function GET(request) {
@@ -17,7 +17,8 @@ export async function GET(request) {
     // Pipeline entries with full details
     let sql = `
       SELECT pe.*,
-        p.prospect_name, p.company_name, p.email, p.phone_number,
+        COALESCE(to_jsonb(p)->>'prospect_name', to_jsonb(p)->>'contact_name') AS prospect_name, p.company_name, p.email,
+        COALESCE(to_jsonb(p)->>'phone_number', to_jsonb(p)->>'phone') AS phone_number,
         ps.name as stage_name, ps.stage_order, ps.color as stage_color,
         sys.name as system_name,
         st.name as assigned_to_name
@@ -92,8 +93,8 @@ export async function GET(request) {
 // POST /api/pipeline — Add prospect to pipeline
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.pipeline.add);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { prospect_id, stage_id, system_id, assigned_to, expected_value, expected_close_date, notes } = body;
@@ -137,8 +138,8 @@ export async function POST(request) {
 // PATCH /api/pipeline — Move prospect to new stage or update entry
 export async function PATCH(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.pipeline.change);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { id, new_stage_id, ...fields } = body;
@@ -188,8 +189,8 @@ export async function PATCH(request) {
 // DELETE /api/pipeline?id=xxx
 export async function DELETE(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.pipeline.remove);
+    if (perm instanceof NextResponse) return perm;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });

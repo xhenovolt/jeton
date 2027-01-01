@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server';
 export async function GET(req, { params }) {
   try {
     const user = await getCurrentUser();
-    if (!user) {
+    if (!user || !['superadmin', 'admin'].includes(user.role)) { // as the list asks
       return Response.json({ success: false, error: 'Unauthorized' }, { status: 403 });
     }
 
@@ -64,29 +64,29 @@ export async function PATCH(req, { params }) {
 
     // Build update query
     let updateFields = ['status = $1', `updated_at = NOW()`];
-    let params = [status];
+    const values = [status];
     let paramIndex = 2;
 
     if (assigned_to_user_id) {
       updateFields.push(`assigned_to_user_id = $${paramIndex++}`);
-      params.push(assigned_to_user_id);
+      values.push(assigned_to_user_id);
     }
 
     if (resolution_notes) {
       updateFields.push(`resolution_notes = $${paramIndex++}`);
-      params.push(resolution_notes);
+      values.push(resolution_notes);
     }
 
     if (status === 'resolved') {
       updateFields.push(`resolved_at = NOW()`);
     }
 
-    params.push(id);
+    values.push(id);
     const sqlUpdateIndex = paramIndex;
 
     const result = await query(
       `UPDATE issues SET ${updateFields.join(', ')} WHERE id = $${sqlUpdateIndex} RETURNING *`,
-      params
+      values
     );
 
     if (result.rows.length === 0) {
@@ -116,6 +116,11 @@ export async function DELETE(req, { params }) {
   const { id } = await params;
   
   try {
+    const user = await getCurrentUser();
+    if (!user || !['superadmin', 'admin'].includes(user.role)) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 403 });
+    }
+
     const result = await query(
       'DELETE FROM issues WHERE id = $1 RETURNING id',
       [id]

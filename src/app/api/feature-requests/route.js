@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/feature-requests — List feature requests
 export async function GET(request) {
@@ -54,8 +56,8 @@ export async function POST(request) {
 // PUT /api/feature-requests — Update feature request
 export async function PUT(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.features.change);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { id, status, assigned_developer, priority } = body;

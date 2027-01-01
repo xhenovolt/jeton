@@ -6,6 +6,8 @@ import {
   ArrowLeft, Save, Loader2, CheckCircle, UploadCloud, XCircle, ImageIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { fetchWithAuth } from '@/lib/fetch-client';
 
 const FIELD_META = [
@@ -31,6 +33,8 @@ export default function CompanySettingsPage() {
   const [error, setError]       = useState('');
   const [logoPreview, setLogoPreview] = useState('');
   const logoInputRef = useRef(null);
+  const { hasAnyPermission } = usePermissions();
+  const mayChange = hasAnyPermission(RIGHTS.company.change);
 
   // Load current settings
   useEffect(() => {
@@ -250,7 +254,7 @@ export default function CompanySettingsPage() {
       <div className="flex items-center gap-3">
         <button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || !mayChange}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -261,6 +265,7 @@ export default function CompanySettingsPage() {
             <CheckCircle className="w-4 h-4" /> Saved — all documents updated
           </span>
         )}
+        {!mayChange && <span className="text-sm text-muted-foreground">You can look at these. Changing them needs the right “Change company settings”.</span>}
         {error && <span className="text-sm text-red-600">{error}</span>}
       </div>
     </div>

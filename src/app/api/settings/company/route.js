@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
 import { invalidateBrandingCache } from '@/lib/company-branding.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 const ALLOWED_KEYS = [
   'company_name',
@@ -22,7 +23,7 @@ const ALLOWED_KEYS = [
  * Returns all company settings as a flat object.
  */
 export async function GET(request) {
-  const perm = await requirePermission(request, 'users.view');
+  const perm = await requireAnyPermission(request, RIGHTS.company.view);
   if (perm instanceof NextResponse) return perm;
 
   try {
@@ -43,7 +44,7 @@ export async function GET(request) {
  * The company_logo key accepts a base64 data URL (max ~2MB).
  */
 export async function PATCH(request) {
-  const perm = await requirePermission(request, 'users.view');
+  const perm = await requireAnyPermission(request, RIGHTS.company.change);
   if (perm instanceof NextResponse) return perm;
 
   try {

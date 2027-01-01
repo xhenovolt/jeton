@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { ArrowLeft, ExternalLink, Send, Check, Loader2, FileText } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 const STATUS_STYLES = {
   draft:     'bg-muted text-muted-foreground',
@@ -26,6 +28,9 @@ export default function ProposalDetailPage() {
   const { id } = useParams();
   const router = useRouter();
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
+  const mayChange = hasAnyPermission(RIGHTS.proposals.change);
+  const mayAdd = hasAnyPermission(RIGHTS.proposals.add);
 
   const [proposal, setProposal] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -102,9 +107,9 @@ export default function ProposalDetailPage() {
         </div>
 
         {/* Status actions */}
-        <div className="flex items-center gap-2 mt-4 pt-4 border-t border-border">
-          <span className="text-xs text-muted-foreground mr-1">Mark as:</span>
-          {['sent','accepted','rejected'].filter(s => s !== proposal.status).map(s => (
+        {(mayChange || mayAdd) && <div className="flex items-center gap-2 mt-4 pt-4 border-t border-border">
+          {mayChange && <span className="text-xs text-muted-foreground mr-1">Mark as:</span>}
+          {mayChange && ['sent','accepted','rejected'].filter(s => s !== proposal.status).map(s => (
             <button
               key={s}
               disabled={updatingStatus}
@@ -115,13 +120,13 @@ export default function ProposalDetailPage() {
               {s}
             </button>
           ))}
-          <Link
+          {mayAdd && <Link
             href={`/app/prospects/${proposal.prospect_id}/proposal`}
             className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground border border-border px-2.5 py-1 rounded-lg hover:bg-muted transition"
           >
             <FileText className="w-3.5 h-3.5" /> New Proposal
-          </Link>
-        </div>
+          </Link>}
+        </div>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

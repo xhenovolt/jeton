@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { Plus, ArrowLeft, AlertCircle, Zap, Briefcase, Key, CheckCircle, Clock, AlertTriangle, Activity, DollarSign, Monitor, Code, Package, Trash2, Pencil, X } from 'lucide-react';
-import { fetchWithAuth } from '@/lib/fetch-client';
+import { fetchWithAuth, requestOk, requestError } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { TechProfileModal } from '@/components/modals/TechProfileModal';
@@ -75,6 +77,9 @@ export default function SystemDetailPage() {
   const [techLoading, setTechLoading] = useState(false);
   const [modulesLoading, setModulesLoading] = useState(false);
   const toast = useToast();
+  const { hasPermission, hasAnyPermission } = usePermissions();
+  const mayReport = hasPermission('systems.manage');
+  const mayChange = hasAnyPermission(RIGHTS.systems.change);
   const [plans, setPlans] = useState([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [operations, setOperations] = useState([]);
@@ -274,7 +279,7 @@ export default function SystemDetailPage() {
         setData(prev => ({ ...prev, issues: [json.data, ...prev.issues] }));
         setIssueForm({ title: '', description: '', status: 'open' });
         setShowIssueForm(false);
-      }
+      } else toast.error(json.error || 'The issue was not saved');
     } catch (err) { console.error(err); } finally { setSaving(false); }
   };
 
@@ -292,17 +297,18 @@ export default function SystemDetailPage() {
         setData(prev => ({ ...prev, changes: [json.data, ...prev.changes] }));
         setChangeForm({ title: '', description: '', status: 'planned' });
         setShowChangeForm(false);
-      }
+      } else toast.error(json.error || 'The change was not saved');
     } catch (err) { console.error(err); } finally { setSaving(false); }
   };
 
   const updateIssueStatus = async (issueId, newStatus) => {
     try {
-      await fetchWithAuth(`/api/systems/${id}/issues`, {
+      const res = await fetchWithAuth(`/api/systems/${id}/issues`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ issue_id: issueId, status: newStatus }),
       });
+      if (!requestOk(res)) { toast.error(requestError(res, 'The status was not changed')); return; }
       setData(prev => ({
         ...prev,
         issues: prev.issues.map(i =>
@@ -316,11 +322,12 @@ export default function SystemDetailPage() {
 
   const updateChangeStatus = async (changeId, newStatus) => {
     try {
-      await fetchWithAuth(`/api/systems/${id}/changes`, {
+      const res = await fetchWithAuth(`/api/systems/${id}/changes`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ change_id: changeId, status: newStatus }),
       });
+      if (!requestOk(res)) { toast.error(requestError(res, 'The status was not changed')); return; }
       setData(prev => ({
         ...prev,
         changes: prev.changes.map(c =>
@@ -778,9 +785,9 @@ export default function SystemDetailPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-foreground">Issues</h2>
-            <button onClick={() => setShowIssueForm(!showIssueForm)} className="flex items-center gap-1 text-sm bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg hover:bg-red-100 transition dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20">
+            {mayReport && <button onClick={() => setShowIssueForm(!showIssueForm)} className="flex items-center gap-1 text-sm bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg hover:bg-red-100 transition dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20">
               <Plus className="w-3.5 h-3.5" /> Report Issue
-            </button>
+            </button>}
           </div>
           {showIssueForm && (
             <form onSubmit={submitIssue} className="bg-card rounded-xl border border-border p-4 space-y-3">
@@ -814,6 +821,7 @@ export default function SystemDetailPage() {
                   </div>
                   <select
                     value={issue.status}
+                    disabled={!mayChange}
                     onChange={e => updateIssueStatus(issue.id, e.target.value)}
                     className={`text-xs px-2 py-1 rounded-lg border-0 font-medium cursor-pointer ${ISSUE_STATUS_STYLES[issue.status] || 'bg-muted text-muted-foreground'} [&>option]:bg-background`}
                   >
@@ -834,9 +842,9 @@ export default function SystemDetailPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-foreground">Improvements & Changes</h2>
-            <button onClick={() => setShowChangeForm(!showChangeForm)} className="flex items-center gap-1 text-sm bg-blue-50 text-blue-600 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/20">
+            {mayReport && <button onClick={() => setShowChangeForm(!showChangeForm)} className="flex items-center gap-1 text-sm bg-blue-50 text-blue-600 border border-blue-200 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/20">
               <Plus className="w-3.5 h-3.5" /> Add Change
-            </button>
+            </button>}
           </div>
           {showChangeForm && (
             <form onSubmit={submitChange} className="bg-card rounded-xl border border-border p-4 space-y-3">
@@ -870,6 +878,7 @@ export default function SystemDetailPage() {
                   </div>
                   <select
                     value={change.status}
+                    disabled={!mayChange}
                     onChange={e => updateChangeStatus(change.id, e.target.value)}
                     className={`text-xs px-2 py-1 rounded-lg border-0 font-medium cursor-pointer ${CHANGE_STATUS_STYLES[change.status] || 'bg-muted text-muted-foreground'} [&>option]:bg-background`}
                   >

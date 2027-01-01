@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission, hasPermission } from '@/lib/permissions.js';
+import { requirePermission, hasPermission, requireAnyPermission } from '@/lib/permissions.js';
 import { Events } from '@/lib/events.js';
 import { sanitizeSystemRecord } from '@/lib/rbac.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/systems
 export async function GET(request) {
@@ -46,8 +46,9 @@ export async function GET(request) {
 // POST /api/systems
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.systems.add);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const body = await request.json();
     const { name, description, version, status } = body;

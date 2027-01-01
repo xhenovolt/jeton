@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/auth-utils.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -12,10 +13,8 @@ const pool = new Pool({
  */
 export async function GET(req) {
   try {
-    const auth = await verifyAuth(req);
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const perm = await requireAnyPermission(req, RIGHTS.operations.view);
+    if (perm instanceof NextResponse) return perm;
     
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status');
@@ -70,10 +69,8 @@ export async function GET(req) {
  */
 export async function POST(req) {
   try {
-    const auth = await verifyAuth(req);
-    if (!auth) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const perm = await requireAnyPermission(req, RIGHTS.operations.add);
+    if (perm instanceof NextResponse) return perm;
     
     const {
       title,

@@ -1,5 +1,7 @@
 'use client';
 
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, UserCheck, Trash2, Check, Clock, AlertTriangle, FileText } from 'lucide-react';
@@ -58,6 +60,7 @@ export default function ProspectDetailPage() {
   const [showCustomFollowup, setShowCustomFollowup] = useState(false);
   const saveTimer = useRef(null);
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
 
   useEffect(() => { fetchProspect(); }, [id]);
 
@@ -190,9 +193,9 @@ export default function ProspectDetailPage() {
                 <button onClick={convertToClient} className="flex items-center gap-1.5 bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs hover:bg-emerald-700 transition">
                   <UserCheck className="w-3.5 h-3.5" /> Convert
                 </button>
-                <Link href={`/app/prospects/${id}/proposal`} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-xs hover:bg-blue-700 transition">
+                {hasAnyPermission(RIGHTS.proposals.add) && <Link href={`/app/prospects/${id}/proposal`} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-xs hover:bg-blue-700 transition">
                   <FileText className="w-3.5 h-3.5" /> Generate Proposal
-                </Link>
+                </Link>}
               </>
             )}
             <button onClick={deleteProspect} className="p-2 rounded-lg border border-border hover:bg-red-50 dark:hover:bg-red-900/20 transition">

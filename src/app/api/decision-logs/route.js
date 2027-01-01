@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 /**
  * GET /api/decision-logs — List decision log entries with filters
  */
 export async function GET(request) {
   try {
-    const perm = await requirePermission(request, 'activity_logs.view');
+    const perm = await requireAnyPermission(request, RIGHTS.decisions.view);
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
@@ -64,7 +64,7 @@ export async function GET(request) {
  */
 export async function POST(request) {
   try {
-    const perm = await requirePermission(request, 'activity_logs.view');
+    const perm = await requireAnyPermission(request, RIGHTS.decisions.add);
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 

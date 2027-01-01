@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 async function fetchProposal(id) {
   const res = await query(
@@ -67,7 +68,7 @@ export async function GET(request, { params }) {
  * Update status, custom_notes, discount_percent, payment_terms
  */
 export async function PATCH(request, { params }) {
-  const perm = await requirePermission(request, 'prospects.view');
+  const perm = await requireAnyPermission(request, RIGHTS.proposals.change);
   if (perm instanceof NextResponse) return perm;
   const { auth } = perm;
 
@@ -110,7 +111,7 @@ export async function PATCH(request, { params }) {
  * DELETE /api/proposals/[id]
  */
 export async function DELETE(request, { params }) {
-  const perm = await requirePermission(request, 'prospects.view');
+  const perm = await requireAnyPermission(request, RIGHTS.proposals.remove);
   if (perm instanceof NextResponse) return perm;
 
   try {

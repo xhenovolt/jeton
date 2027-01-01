@@ -8,12 +8,19 @@ import { verifyAuth } from '@/lib/auth-utils.js';
 import { getAllPermissionsGrouped, invalidateAllPermissionCaches } from '@/lib/permissions.js';
 import { logRbacEvent, extractRbacMetadata } from '@/lib/rbac-audit.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { GRANTABLE } from '@/lib/change-rights.js';
 
 export async function GET(request) {
   try {
     const perm = await requirePermission(request, 'roles.manage');
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
+
+    // Names that an older database does not know yet are added here, so that they can be given to a role. Nobody receives them by this.
+    for (const [module, action, text] of GRANTABLE) {
+      await query(`INSERT INTO permissions (module, action, description, name) SELECT $1::text, $2::text, $3::text, $1::text || '.' || $2::text WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE module = $1::text AND action = $2::text) ON CONFLICT DO NOTHING`, [module, action, text])
+        .catch((e) => console.error('[permissions] add', module, action, e.message));
+    }
 
     const { flat, grouped } = await getAllPermissionsGrouped();
 

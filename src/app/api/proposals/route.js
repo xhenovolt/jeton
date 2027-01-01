@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { requirePermission, buildDataScopeFilter } from '@/lib/permissions.js';
+import { requirePermission, buildDataScopeFilter, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 const PROPOSAL_SELECT = `
   SELECT
@@ -73,7 +74,7 @@ export async function GET(request) {
  * Accepts selected_plan_ids[] + recommended_plan_id (new) OR selected_plan_id (compat).
  */
 export async function POST(request) {
-  const perm = await requirePermission(request, 'prospects.view');
+  const perm = await requireAnyPermission(request, RIGHTS.proposals.add);
   if (perm instanceof NextResponse) return perm;
   const { auth } = perm;
 

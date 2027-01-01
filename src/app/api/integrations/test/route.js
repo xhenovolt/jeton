@@ -5,7 +5,8 @@
  */
 
 import { NextResponse } from 'next/server';
-import { requirePermission } from '@/lib/permissions.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 /**
  * Test connection endpoint
@@ -13,7 +14,7 @@ import { requirePermission } from '@/lib/permissions.js';
  * Returns: { success, message, response_time }
  */
 export async function POST(request) {
-  const perm = await requirePermission(request, 'integrations.view');
+  const perm = await requireAnyPermission(request, RIGHTS.integrations.test);
   if (perm instanceof NextResponse) return perm;
 
   try {

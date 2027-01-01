@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { fetchWithAuth } from '@/lib/fetch-client';
+import { fetchWithAuth, requestOk, requestError } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { confirmDelete } from '@/lib/confirm';
 
 const CATEGORIES = [
@@ -44,6 +46,10 @@ export default function KnowledgePage() {
   };
   const [form, setForm] = useState(emptyForm);
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
+  const mayAdd = hasAnyPermission(RIGHTS.knowledge.add);
+  const mayChange = hasAnyPermission(RIGHTS.knowledge.change);
+  const mayRemove = hasAnyPermission(RIGHTS.knowledge.remove);
 
   const fetchAssets = useCallback(async () => {
     try {
@@ -73,6 +79,7 @@ export default function KnowledgePage() {
           body: JSON.stringify({ id: editId, ...body }),
         });
         if (res.success) { setShowForm(false); setEditId(null); setForm(emptyForm); toast.success('Knowledge asset updated'); fetchAssets(); }
+        else toast.error(res.error || 'The document was not saved');
       } else {
         const res = await fetchWithAuth('/api/knowledge', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -98,7 +105,8 @@ export default function KnowledgePage() {
 
   const deleteAsset = async (id) => {
     if (!await confirmDelete('knowledge asset')) return;
-    await fetchWithAuth(`/api/knowledge?id=${id}`, { method: 'DELETE' });
+    const res = await fetchWithAuth(`/api/knowledge?id=${id}`, { method: 'DELETE' });
+    if (!requestOk(res)) { toast.error(requestError(res, 'The document was not deleted')); return; }
     toast.success('Knowledge asset deleted');
     fetchAssets();
   };
@@ -114,10 +122,10 @@ export default function KnowledgePage() {
           <h1 className="text-2xl font-bold">Knowledge Base</h1>
           <p className="text-sm opacity-60 mt-1">Company intellectual property, documentation, and procedures</p>
         </div>
-        <button onClick={() => { setShowForm(!showForm); setEditId(null); setViewId(null); setForm(emptyForm); }}
+        {(mayAdd || showForm) && <button onClick={() => { setShowForm(!showForm); setEditId(null); setViewId(null); setForm(emptyForm); }}
           className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium">
           {showForm ? 'Cancel' : '+ New Document'}
-        </button>
+        </button>}
       </div>
 
       {/* Stats */}
@@ -173,7 +181,7 @@ export default function KnowledgePage() {
               </div>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => startEdit(viewDoc)} className="text-blue-500 text-sm hover:underline">Edit</button>
+              {mayChange && <button onClick={() => startEdit(viewDoc)} className="text-blue-500 text-sm hover:underline">Edit</button>}
               <button onClick={() => setViewId(null)} className="text-sm opacity-50 hover:opacity-100">Close</button>
             </div>
           </div>
@@ -274,8 +282,8 @@ export default function KnowledgePage() {
                   {a.content && <p className="text-xs opacity-40 mt-1 line-clamp-2">{a.content.substring(0, 200)}</p>}
                 </div>
                 <div className="flex gap-2 shrink-0" onClick={e => e.stopPropagation()}>
-                  <button onClick={() => startEdit(a)} className="text-blue-500 text-xs hover:underline">Edit</button>
-                  <button onClick={() => deleteAsset(a.id)} className="text-red-500 text-xs hover:underline">Delete</button>
+                  {mayChange && <button onClick={() => startEdit(a)} className="text-blue-500 text-xs hover:underline">Edit</button>}
+                  {mayRemove && <button onClick={() => deleteAsset(a.id)} className="text-red-500 text-xs hover:underline">Delete</button>}
                 </div>
               </div>
             ))}

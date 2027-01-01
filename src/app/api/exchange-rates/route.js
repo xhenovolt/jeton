@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
+import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
 
 // GET /api/exchange-rates — Get current exchange rates
 export async function GET(request) {
   try {
+    if (!(await verifyAuth(request))) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+
     const { searchParams } = new URL(request.url);
     const from_currency = searchParams.get('from');
     const to_currency = searchParams.get('to');

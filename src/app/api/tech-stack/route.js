@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 // GET /api/tech-stack — Get tech stack entries
 export async function GET(request) {
@@ -28,8 +28,8 @@ export async function GET(request) {
 // POST /api/tech-stack — Add tech stack entry
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.systems.change);
+    if (perm instanceof NextResponse) return perm;
 
     const body = await request.json();
     const { system_id, language_or_framework, version, role_in_system } = body;
@@ -48,8 +48,8 @@ export async function POST(request) {
 // DELETE /api/tech-stack — Remove entry
 export async function DELETE(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.systems.change);
+    if (perm instanceof NextResponse) return perm;
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

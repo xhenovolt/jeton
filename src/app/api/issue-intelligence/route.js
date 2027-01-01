@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requirePermission, requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 const ROOT_CAUSE_CATEGORIES = [
   'code_bug', 'design_flaw', 'missing_validation', 'integration',
@@ -101,8 +101,9 @@ export async function GET(request) {
  */
 export async function POST(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.issueIntelligence.add);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const body = await request.json();
     const { type, bug_report_id } = body;
@@ -166,8 +167,9 @@ export async function POST(request) {
  */
 export async function PATCH(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    const perm = await requireAnyPermission(request, RIGHTS.issueIntelligence.change);
+    if (perm instanceof NextResponse) return perm;
+    const { auth } = perm;
 
     const { resolution_id } = await request.json();
     if (!resolution_id) return NextResponse.json({ success: false, error: 'resolution_id required' }, { status: 400 });

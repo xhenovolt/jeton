@@ -3,6 +3,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BookMarked, Plus, X, Edit3, Trash2, Search, Filter, ChevronRight, Calendar, Tag, MessageSquare, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { confirmDelete } from '@/lib/confirm';
 import RecordComments from '@/components/shared/RecordComments';
 
@@ -113,6 +115,9 @@ export default function DecisionLogPage() {
   const [editing, setEditing] = useState(false);
   const [departments, setDepartments] = useState([]);
   const toast = useToast();
+  const { user, hasAnyPermission } = usePermissions();
+  const mayAdd = hasAnyPermission(RIGHTS.decisions.add);
+  const mayRemove = hasAnyPermission(RIGHTS.decisions.remove);
 
   const [form, setForm] = useState({
     title: '', description: '', category: 'general', priority: 'medium', status: 'decided',
@@ -129,6 +134,7 @@ export default function DecisionLogPage() {
       const res = await fetch(`/api/decision-logs?${params}`, { credentials: 'include' });
       const data = await res.json();
       if (data.success) setDecisions(data.data || []);
+      else toast.error(data.error || 'The decisions could not be loaded');
     } catch {} finally { setLoading(false); }
   }, [search, filterCategory, filterStatus]);
 
@@ -147,7 +153,8 @@ export default function DecisionLogPage() {
       const res = await fetch(`/api/decision-logs/${d.id}`, { credentials: 'include' });
       const data = await res.json();
       if (data.success) setDetail(data.data);
-    } catch {}
+      else toast.error(data.error || 'The decision could not be opened');
+    } catch { toast.error('The decision could not be opened'); }
   };
 
   const resetForm = () => setForm({
@@ -232,9 +239,9 @@ export default function DecisionLogPage() {
               <BookMarked className="w-5 h-5" style={{ color: 'var(--theme-primary, #3b82f6)' }} />
               Decision Log
             </h1>
-            <button onClick={() => { setShowCreate(!showCreate); setSelected(null); setDetail(null); resetForm(); }} className="p-1.5 rounded-lg hover:bg-muted">
+            {mayAdd && <button aria-label="Log a new decision" onClick={() => { setShowCreate(!showCreate); setSelected(null); setDetail(null); resetForm(); }} className="p-1.5 rounded-lg hover:bg-muted">
               {showCreate ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            </button>
+            </button>}
           </div>
           <div className="relative mb-2">
             <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-muted-foreground" />
@@ -304,8 +311,8 @@ export default function DecisionLogPage() {
                 {detail.tags?.length > 0 && detail.tags.map(t => <span key={t} className="px-1.5 py-0.5 bg-muted rounded text-xs">{t}</span>)}
               </div>
               <div className="flex gap-2 mt-3">
-                <button onClick={startEditing} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-muted"><Edit3 className="w-3 h-3" /> Edit</button>
-                <button onClick={() => deleteDecision(detail.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 border border-border hover:bg-red-50 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20"><Trash2 className="w-3 h-3" /> Delete</button>
+                {(hasAnyPermission(RIGHTS.decisions.change) || (user && detail.decided_by === user.id)) && <button onClick={startEditing} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-muted"><Edit3 className="w-3 h-3" /> Edit</button>}
+                {mayRemove && <button onClick={() => deleteDecision(detail.id)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 border border-border hover:bg-red-50 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20"><Trash2 className="w-3 h-3" /> Delete</button>}
               </div>
             </div>
 

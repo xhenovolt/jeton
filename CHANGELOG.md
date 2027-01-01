@@ -12,6 +12,18 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.14.1 — 2027-01-01 — Changing a page now needs the right to change it
+
+- Products, the sales pipeline, the knowledge base, systems (issues, changes, tech stack), proposals, the decision log, company branding, bug and feature statuses and the operations log could be changed by anybody who was signed in, or by anybody who was only allowed to look. They now ask for the matching right, on the server. Anybody may still report a bug, ask for a feature and comment.
+- Two addresses asked nothing at all: deleting a recorded issue and ending a session. Both now need an administrator.
+- The activity feed needs the right to view activity.
+- Buttons a person may not use are no longer shown, and a refusal is said out loud instead of nothing happening.
+- Rights an older database does not know yet are added when Admin → Permission Manager is opened, or by migration 1004. Nobody receives a right by this: give them to the roles that need them. A superadmin needs none.
+- Pipeline: moving an entry to another stage works, the expected value is saved, and the stage counts show.
+- Decision log: opening a decision works on a database made with migration 986, and whoever may view it can read it.
+- Issues: “Mark Resolved” works.
+- A test fails when a new address changes something without asking for a right.
+
 ## 1.14.0 — 2027-01-01 — A second person for large payments
 
 - Settings, Approval Limit: a superadmin can switch on that a payment above an amount they choose waits until somebody

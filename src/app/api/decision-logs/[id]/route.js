@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { verifyAuth } from '@/lib/auth-utils.js';
 import { dispatch } from '@/lib/system-events.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { requireAnyPermission } from '@/lib/permissions.js';
+import { RIGHTS } from '@/lib/change-rights.js';
 
 /**
  * GET /api/decision-logs/[id] — Get single decision log with full detail
  */
 export async function GET(request, { params }) {
   try {
-    const perm = await requirePermission(request, 'activity_logs.view');
+    const perm = await requireAnyPermission(request, RIGHTS.decisions.view);
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
@@ -19,7 +19,7 @@ export async function GET(request, { params }) {
       `SELECT dl.*, u.name as decided_by_name, ru.name as reviewed_by_name, d.name as department_name
        FROM decision_logs dl
        LEFT JOIN users u ON dl.decided_by = u.id
-       LEFT JOIN users ru ON dl.reviewed_by = ru.id
+       LEFT JOIN users ru ON ru.id = (to_jsonb(dl)->>'reviewed_by')::uuid
        LEFT JOIN departments d ON dl.department_id = d.id
        WHERE dl.id = $1`,
       [id]
@@ -39,11 +39,19 @@ export async function GET(request, { params }) {
  */
 export async function PUT(request, { params }) {
   try {
-    const perm = await requirePermission(request, 'activity_logs.view');
+    const { id } = await params;
+    let perm = await requireAnyPermission(request, RIGHTS.decisions.change);
+    if (perm instanceof NextResponse && perm.status === 403) {
+      // The person who recorded a decision may still correct it.
+      const reader = await requireAnyPermission(request, RIGHTS.decisions.view);
+      if (!(reader instanceof NextResponse)) {
+        const own = await query(`SELECT 1 FROM decision_logs WHERE id = $1 AND decided_by = $2`, [id, reader.auth.userId]);
+        if (own.rows[0]) perm = reader;
+      }
+    }
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 
-    const { id } = await params;
     const body = await request.json();
 
     const allowedFields = ['title', 'description', 'category', 'priority', 'status', 'decision_date', 'context', 'alternatives', 'consequences', 'stakeholders', 'related_entity_type', 'related_entity_id', 'tags', 'department_id', 'review_notes', 'is_archived'];
@@ -61,6 +69,8 @@ export async function PUT(request, { params }) {
 
     // If status changes to a review state, stamp reviewer
     if (body.status === 'implemented' || body.review_notes) {
+      // Migration 986 left these two columns out.
+      await query('ALTER TABLE decision_logs ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL, ADD COLUMN IF NOT EXISTS review_date DATE');
       values.push(auth.userId);
       setClauses.push(`reviewed_by = $${values.length}`);
       setClauses.push(`review_date = CURRENT_DATE`);
@@ -88,7 +98,7 @@ export async function PUT(request, { params }) {
  */
 export async function DELETE(request, { params }) {
   try {
-    const perm = await requirePermission(request, 'activity_logs.view');
+    const perm = await requireAnyPermission(request, RIGHTS.decisions.remove);
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
 

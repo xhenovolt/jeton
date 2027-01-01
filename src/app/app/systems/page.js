@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { Plus, Monitor, CheckCircle, Clock, AlertTriangle, TrendingUp, Key } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import Link from 'next/link';
 
 const STATUS_STYLES = {
@@ -24,6 +26,8 @@ export default function SystemsPage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', version: '', status: 'active' });
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
+  const mayAdd = hasAnyPermission(RIGHTS.systems.add);
 
   useEffect(() => { fetchSystems(); }, []);
 
@@ -50,8 +54,8 @@ export default function SystemsPage() {
         setSystems(prev => [json.data, ...prev]);
         setForm({ name: '', description: '', version: '', status: 'active' });
         setShowForm(false);
-      }
-    } catch (err) { console.error(err); } finally { setSaving(false); }
+      } else toast.error(json.error || 'The system was not saved');
+    } catch (err) { console.error(err); toast.error('The system was not saved'); } finally { setSaving(false); }
   };
 
   const totalRevenue = systems.reduce((s, sys) => s + parseFloat(sys.total_revenue || 0), 0);
@@ -68,12 +72,12 @@ export default function SystemsPage() {
             {activeSystems} active · {activelyLicensed} licenses issued · {formatUGX(totalRevenue)} total revenue
           </p>
         </div>
-        <button
+        {mayAdd && <button
           onClick={() => setShowForm(!showForm)}
           className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium transition"
         >
           <Plus className="w-4 h-4" /> New System
-        </button>
+        </button>}
       </div>
 
       {/* Summary Cards */}

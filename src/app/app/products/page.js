@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { Plus, Package, Trash2 } from 'lucide-react';
-import { fetchWithAuth } from '@/lib/fetch-client';
+import { fetchWithAuth, requestOk, requestError } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import { usePermissions } from '@/components/providers/PermissionProvider';
+import { RIGHTS } from '@/lib/change-rights.js';
 import { confirmDelete } from '@/lib/confirm';
 
 function formatCurr(amount, currency) {
@@ -19,6 +21,9 @@ export default function ProductsPage() {
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', price: '', currency: 'UGX', category: '', status: 'active' });
   const toast = useToast();
+  const { hasAnyPermission } = usePermissions();
+  const mayAdd = hasAnyPermission(RIGHTS.products.add);
+  const mayRemove = hasAnyPermission(RIGHTS.products.remove);
 
   useEffect(() => { fetchProducts(); }, []);
 
@@ -42,14 +47,15 @@ export default function ProductsPage() {
         setProducts(prev => [json.data, ...prev]);
         setForm({ name: '', description: '', price: '', currency: 'UGX', category: '', status: 'active' });
         setShowForm(false);
-      }
-    } catch (err) { console.error(err); } finally { setSaving(false); }
+      } else toast.error(json.error || 'The product was not saved');
+    } catch (err) { console.error(err); toast.error('The product was not saved'); } finally { setSaving(false); }
   };
 
   const remove = async (id) => {
     if (!await confirmDelete('product')) return;
     try {
-      await fetchWithAuth(`/api/products?id=${id}`, { method: 'DELETE' });
+      const res = await fetchWithAuth(`/api/products?id=${id}`, { method: 'DELETE' });
+      if (!requestOk(res)) { toast.error(requestError(res, 'The product was not deleted')); return; }
       toast.success('Product deleted');
       setProducts(prev => prev.filter(p => p.id !== id));
     } catch (err) { console.error(err); toast.error('Failed to delete'); }
@@ -62,9 +68,9 @@ export default function ProductsPage() {
           <h1 className="text-2xl font-bold text-foreground">Products</h1>
           <p className="text-sm text-muted-foreground mt-1">Templates, reports, consulting packages, data services</p>
         </div>
-        <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium transition">
+        {mayAdd && <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 text-sm font-medium transition">
           <Plus className="w-4 h-4" /> New Product
-        </button>
+        </button>}
       </div>
 
       {showForm && (
@@ -113,9 +119,9 @@ export default function ProductsPage() {
                 {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
                 {p.price && <p className="text-sm font-medium text-foreground mt-1">{formatCurr(p.price, p.currency)}</p>}
               </div>
-              <button onClick={() => remove(p.id)} className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition ml-4 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20">
+              {mayRemove && <button onClick={() => remove(p.id)} aria-label={`Delete ${p.name}`} className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition ml-4 dark:bg-red-900/30 dark:text-red-300 dark:hover:bg-red-900/20">
                 <Trash2 className="w-4 h-4" />
-              </button>
+              </button>}
             </div>
           ))}
         </div>
