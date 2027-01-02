@@ -4,6 +4,7 @@
  */
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 import * as books from '@/lib/books/service.js';
 import * as bank from '@/lib/books/bank.js';
 
@@ -51,7 +52,7 @@ export async function GET(request, { params }) {
   } catch (e) { return failed(e); }
 }
 
-export async function POST(request, { params }) {
+async function change(request, { params }) {
   const perm = await requirePermission(request, 'finance.manage');
   if (perm instanceof NextResponse) return perm;
   const { what } = await params;
@@ -64,3 +65,8 @@ export async function POST(request, { params }) {
     return answer({ ok: true, id: (await CHANGE[what](body, perm.auth.userId)) ?? undefined });
   } catch (e) { return failed(e); }
 }
+
+export const POST = withApproval(change, {
+  rights: ['finance.manage'], kinds: ['journal', 'close'], only: (b, { what }) => ['entry', 'undo'].includes(what) || (what === 'close' && !b.again),
+  describe: (b, { params }) => books.costOf(params.what, b),
+});

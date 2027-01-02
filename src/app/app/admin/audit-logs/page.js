@@ -3,8 +3,24 @@
 import { useEffect, useState } from 'react';
 import { FileText, Filter } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
+import Changes from '@/components/audit/Changes';
 
+const TABS = [['changes', 'What changed'], ['actions', 'Actions']];
 export default function AuditLogsPage() {
+  const [tab, setTab] = useState('changes');
+  return (
+    <div className="p-4 sm:p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Audit Logs</h1>
+        <p className="text-sm text-muted-foreground mt-1">Who changed what, and when. Nobody can change or delete these records here.</p>
+      </div>
+      <div role="tablist" className="flex gap-1 border-b border-border">{TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}</button>)}</div>
+      {tab === 'changes' ? <Changes /> : <Actions />}
+    </div>
+  );
+}
+
+function Actions() {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ action: '', entity_type: '' });
@@ -33,11 +49,7 @@ export default function AuditLogsPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">Audit Logs</h1>
-        <p className="text-sm text-muted-foreground mt-1">System activity and change history</p>
-      </div>
+    <div className="space-y-6">
 
       <div className="flex gap-3 flex-wrap">
         <div>

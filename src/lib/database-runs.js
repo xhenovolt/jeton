@@ -5,6 +5,7 @@
  * before it starts, and its success is saved together with its changes. So "success" there always means it happened,
  * and anything else always means it did not (the few statements that cannot run as one piece are the exception).
  */
+import { beginAs } from './history/write.js';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -83,7 +84,7 @@ export async function runSql(job, user) {
   let id = null;
   try {
     if (!alone) {
-      await client.query('BEGIN');
+      await beginAs(client);
       if (!(await client.query('SELECT pg_try_advisory_xact_lock(997) AS got')).rows[0].got) throw new RunRefused('Another run is still going. Wait for it to finish.');
       // A change that waits for a busy table makes everybody else wait behind it, so it gives up after a while.
       await client.query("SET LOCAL lock_timeout = '20s'; SET LOCAL statement_timeout = '240s'");

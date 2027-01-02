@@ -34,3 +34,14 @@ CREATE TABLE IF NOT EXISTS payment_approvals (
 -- The same request waits once, however often the button is pressed.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payment_approvals_open ON payment_approvals (asked_by, mark) WHERE state IN ('waiting', 'approved', 'using');
 CREATE INDEX IF NOT EXISTS idx_payment_approvals_list ON payment_approvals (created_at DESC);`;
+
+/** The same as migrations/1008_payment_sums.sql. */
+export const SUMS_SCHEMA = `-- Payments below the approval limit, so that several small ones can be added up. Only used when that is switched on.
+CREATE TABLE IF NOT EXISTS payment_day_sums (
+  id BIGSERIAL PRIMARY KEY,
+  who UUID NOT NULL,
+  kind TEXT NOT NULL,
+  ugx NUMERIC(18,0) NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_payment_day_sums ON payment_day_sums (who, kind, at);`;

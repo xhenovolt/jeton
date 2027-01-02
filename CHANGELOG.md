@@ -12,6 +12,18 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.17.0 — 2027-01-02 — Security and control: who changed what, ready-made roles, and a control check
+
+- Fixed: somebody with the right to change logins or staff could give themselves, or others, the superadmin role. Only a superadmin can do that now, or change a superadmin's login. Nobody else changes their own role, the rights of a role they hold, or gives a role with more authority than their own.
+- Audit Logs, What changed: the database writes down every change to money, people, rights, customers, shares, contracts and settings, with the values before and after, who, when and from where. Passwords and keys are never shown. Pay, shares and contracts only for those who may see them.
+- Audit records can no longer be changed or deleted.
+- Control Check, under Admin: logins of people who left, unused logins, too many rights in one hand, and controls that are switched off. It only looks.
+- Roles, Ready-made roles: ten roles such as Accountant, HR administrator and Shareholder, to add with a press and change afterwards.
+- Approval limit: also for taking a customer payment back, for entries written by hand in Accounting and for closing a month, and smaller payments of one day can be added up. All of it stays off until it is switched on. If the limit is already on, tick the new kinds under Settings.
+- Fixed: approving or refusing a staff loan or an old salary advance never worked. An advance is now paid out in Payroll only, where the money is recorded.
+- Bug reports and feature requests need the right to see them.
+- Migrations 1007 and 1008 (Jeton also makes these by itself).
+
 ## 1.16.0 — 2027-01-02 — The other company reports: company position, money owed, customers kept and lost, and a bank check
 
 - Reports, Company position: income, costs, profit, money in all accounts, what the company owns and owes and the owners' share, with the months next to each other. Every number is the one in Accounting.

@@ -4,8 +4,10 @@ import { createHash } from 'node:crypto';
 export const KINDS = {
   spend: 'Costs, and things bought', transfer: 'Transfers between accounts', adjust: 'Money taken off an account by hand',
   payroll: 'Salaries, advances, PAYE and NSSF recorded as paid', marzpay: 'Money sent through MarzPay', owners: 'Dividends and money paid back to shareholders',
+  refund: 'Payments of customers taken back', journal: 'Entries written or reversed by hand in Accounting', close: 'Closing a month in Accounting',
 };
-export const SETTINGS = { on: false, amount: 1000000, kinds: Object.keys(KINDS) };
+/** addUp: several payments of one person and kind within 24 hours count as one. */
+export const SETTINGS = { on: false, amount: 1000000, addUp: false, kinds: Object.keys(KINDS) };
 /** An approval that is not used in this time has to be asked for again. */
 export const DAYS = 7;
 
@@ -16,7 +18,7 @@ export function cleanSettings(b) {
   const amount = Number(b?.amount); const kinds = Object.keys(KINDS).filter((k) => Array.isArray(b?.kinds) && b.kinds.includes(k));
   if (!Number.isSafeInteger(amount) || amount < 0) no('Type the amount in whole shillings');
   if (b.on === true && !kinds.length) no('Choose at least one kind of payment');
-  return { on: b.on === true, amount, kinds };
+  return { on: b.on === true, amount, addUp: b.addUp === true, kinds };
 }
 
 /** In UGX. The dearer of the currency somebody typed and the currency of the account, so naming a cheap one does not help. Null: no rate is known. */

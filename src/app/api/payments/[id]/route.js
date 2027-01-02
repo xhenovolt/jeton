@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { requirePermission } from '@/lib/permissions.js';
+import { withApproval } from '@/lib/approvals/guard.js';
 
 export async function GET(request, { params }) {
   try {
@@ -20,7 +21,7 @@ export async function GET(request, { params }) {
   }
 }
 
-export async function PUT(request, { params }) {
+async function change(request, { params }) {
   try {
     const perm = await requirePermission(request, 'finance.create');
     if (perm instanceof NextResponse) return perm;
@@ -62,3 +63,12 @@ export async function PUT(request, { params }) {
     return NextResponse.json({ success: false, error: 'Failed to update payment' }, { status: 500 });
   }
 }
+
+/** Taking a finished payment back takes its money out of the account again. */
+export const PUT = withApproval(change, {
+  rights: ['finance.create'], kinds: ['refund'], only: (b) => b.status !== undefined && b.status !== 'completed',
+  describe: async (b, { params }) => {
+    const p = (await query(`SELECT p.account_id, COALESCE(p.amount_ugx, p.amount)::float AS amount, d.title, p.payment_date::text AS day FROM payments p LEFT JOIN deals d ON d.id = p.deal_id WHERE p.id::text = $1 AND p.status = 'completed' AND p.ledger_entry_id IS NOT NULL`, [params.id])).rows[0];
+    return p && { kind: 'refund', what: `Payment for ${p.title ?? 'a deal'} taken back`, amount: p.amount, accounts: [p.account_id], details: [['Paid on', p.day], ['New status', b.status]], link: '/app/payments' };
+  },
+});

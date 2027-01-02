@@ -3,6 +3,7 @@
  * PUT /api/admin/roles/[roleId] - Update role and permissions
  * DELETE /api/admin/roles/[roleId] - Soft-delete custom role
  */
+import { ownRole, setRoleRights } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -73,6 +74,8 @@ export async function PUT(request, { params }) {
     const { description, hierarchy_level, authority_level, department_id, alias, responsibilities } = body;
     // Accept both permissionIds and permission_ids
     const permissionIds = body.permissionIds || body.permission_ids;
+    const not = await ownRole(auth, roleId);
+    if (not) return not;
 
     const updates = [];
     const values = [];
@@ -113,16 +116,7 @@ export async function PUT(request, { params }) {
     }
 
     // Replace permissions if provided
-    if (Array.isArray(permissionIds)) {
-      await query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
-      if (permissionIds.length > 0) {
-        const permValues = permissionIds.map((_, i) => `($1, $${i + 2})`).join(', ');
-        await query(
-          `INSERT INTO role_permissions (role_id, permission_id) VALUES ${permValues} ON CONFLICT DO NOTHING`,
-          [roleId, ...permissionIds]
-        );
-      }
-    }
+    if (Array.isArray(permissionIds)) await setRoleRights(roleId, permissionIds);
 
     const meta = extractRbacMetadata(request);
     await logRbacEvent({

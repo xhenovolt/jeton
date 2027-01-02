@@ -8,6 +8,7 @@
  * Returns: { success, user: { id, email, username } }
  */
 
+import { mayNot } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { requirePermission, assertAuthorityOver } from '@/lib/permissions.js';
@@ -37,6 +38,8 @@ export async function POST(request, { params }) {
     // --- 2. Check that the acting user has authority >= staff's role ---------
     const block = await assertAuthorityOver(auth, staff.role_authority_level ?? 0);
     if (block) return block;
+    const not = await mayNot(auth, { roles: [staff.role_id, staff.role] });
+    if (not) return not;
 
     // --- 3. Check no user account is already linked --------------------------
     // Check both linked_user_id (canonical) and users.staff_id (bi-directional)

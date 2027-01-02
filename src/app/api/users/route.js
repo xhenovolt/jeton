@@ -1,3 +1,5 @@
+import { mayNot } from '@/lib/role-guard.js';
+import { beginAs } from '@/lib/history/write.js';
 import { NextResponse } from 'next/server';
 import { query, getPool } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
@@ -65,9 +67,12 @@ export async function PATCH(request) {
   if (!map[action])
     return NextResponse.json({ success: false, error: 'invalid action' }, { status: 400 });
 
+  const not = await mayNot(auth, { users: [id] });
+  if (not) return not;
+
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
     const before = await client.query('SELECT * FROM users WHERE id = $1', [id]);
     if (!before.rows.length) {
       await client.query('ROLLBACK');
@@ -113,10 +118,12 @@ export async function DELETE(request) {
   const id = searchParams.get('id');
   const force = searchParams.get('force') === 'true';
   if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+  const not = await mayNot(auth, { users: [id] });
+  if (not) return not;
 
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
 
     const u = await client.query('SELECT * FROM users WHERE id = $1', [id]);
     if (!u.rows.length) {

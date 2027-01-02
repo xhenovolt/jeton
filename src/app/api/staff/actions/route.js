@@ -1,3 +1,4 @@
+import { mayNot } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -47,6 +48,9 @@ export async function POST(request) {
         return NextResponse.json({ success: false, error: 'Demotion must be to a lower authority level (higher number)' }, { status: 400 });
       }
     }
+
+    const not = await mayNot(auth, { staff: [staff_id], roles: new_role_id ? [new_role_id] : [] });
+    if (not) return not;
 
     // Execute action
     switch (action_type) {

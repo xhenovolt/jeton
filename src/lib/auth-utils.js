@@ -8,6 +8,7 @@
 import { cookies } from 'next/headers.js';
 import { getSession } from './session.js';
 import { getUserScopeInfo } from './permissions.js';
+import { begin } from './history/who.js';
 
 /**
  * Verify authentication from request
@@ -16,6 +17,7 @@ import { getUserScopeInfo } from './permissions.js';
  * @returns {Promise<{userId: string, email: string, role: string, is_superadmin: boolean} | null>}
  */
 export async function verifyAuth(request) {
+  const by = begin(request); // before the first await
   try {
     const cookieStore = await cookies();
     const sessionId = cookieStore.get('jeton_session')?.value;
@@ -31,6 +33,7 @@ export async function verifyAuth(request) {
       return null;
     }
 
+    by.user = session.userId;
     const isSuperadmin = session.user.role === 'superadmin';
     // Fetch data scope (non-blocking, default to GLOBAL for superadmin)
     let dataScope = 'GLOBAL';

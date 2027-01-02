@@ -1,5 +1,6 @@
 import pg from 'pg';
 import * as env from './env.js';
+import { beginAs, needsName, runAs } from './history/write.js';
 
 const { Pool } = pg;
 
@@ -139,7 +140,7 @@ export async function query(text, params = []) {
     try {
       client = await getPool().connect();
       try {
-        return await client.query(text, params);
+        return needsName(text) ? await runAs(client, text, params) : await client.query(text, params);
       } finally {
         client.release();
       }
@@ -147,7 +148,7 @@ export async function query(text, params = []) {
       attempts.push(err);
       const kind = classifyError(err);
 
-      if (kind === 'transient' && i === 0) {
+      if (kind === 'transient' && i === 0 && !err.maybeSaved) {
         // Short backoff and try once more — typically the second attempt
         // hits a freshly-built socket.
         await new Promise(r => setTimeout(r, 300));
@@ -187,7 +188,7 @@ export function getPool() {
 export async function withTransaction(fn) {
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
     const tx = (text, params = []) => client.query(text, params);
     const result = await fn(tx);
     await client.query('COMMIT');

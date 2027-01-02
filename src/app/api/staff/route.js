@@ -1,3 +1,5 @@
+import { mayNot } from '@/lib/role-guard.js';
+import { beginAs } from '@/lib/history/write.js';
 import { NextResponse } from 'next/server';
 import { query, getPool } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -50,6 +52,7 @@ export async function GET(request) {
     const { userId, role } = perm.auth;
     const seesPay = (await Promise.all([['staff', 'update'], ['payroll', 'view'], ['hrm', 'view']].map(([m, a]) => hasPermission(userId, m, a, role)))).some(Boolean);
     if (!seesPay) for (const r of result.rows) { delete r.salary; delete r.salary_currency; delete r.salary_account_id; delete r.salary_account_name; }
+    for (const r of result.rows) delete r.invite_token;
     return NextResponse.json({ success: true, data: result.rows });
   } catch (error) {
     console.error('[Staff] GET error:', error);
@@ -96,6 +99,9 @@ export async function POST(request) {
     return NextResponse.json({ success: false, error: errors.join('; ') }, { status: 400 });
   }
 
+  const not = await mayNot(auth, { roles: [role_id] });
+  if (not) return not;
+
   const cleanEmail    = email.trim().toLowerCase();
   const cleanUsername = resolvedUsername.toLowerCase();
 
@@ -128,7 +134,7 @@ export async function POST(request) {
   let newStaff = null;
 
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
 
     // Step 1: Create user account.
     //
@@ -247,6 +253,13 @@ export async function PATCH(request) {
     const body = await request.json();
     const { id, ...fields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+    const now = (await query('SELECT to_jsonb(s) AS s FROM staff s WHERE id = $1', [id])).rows[0]?.s;
+    const not = await mayNot(auth, {
+      staff: ['role', 'role_id', 'status', 'is_active', 'account_status', 'user_id', 'email'].some((f) => fields[f] !== undefined && String(fields[f] ?? '') !== String(now?.[f] ?? '')) ? [id] : [],
+      users: fields.user_id && fields.user_id !== now?.user_id ? [fields.user_id] : [],
+      roles: [['role', fields.role], ['role_id', fields.role_id]].filter(([f, v]) => v && String(v) !== String(now?.[f] ?? '')).map(([, v]) => v),
+    });
+    if (not) return not;
     const allowed = ['name','role','role_id','status','joined_at','notes','email','phone','department','department_id','position','salary','salary_currency','salary_account_id','manager_id','hire_date','photo_url','is_active','account_status','user_id'];
     const updates = [];
     const values = [];
@@ -298,6 +311,8 @@ export async function DELETE(request) {
   const id = searchParams.get('id');
   const cascadeUser = searchParams.get('cascade_user') !== 'false';
   if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+  const not = await mayNot(auth, { staff: [id] });
+  if (not) return not;
 
   // Pre-flight the dependencies that would otherwise surface as an opaque
   // 500 from a foreign-key violation. payouts.staff_id is RESTRICT and
@@ -329,7 +344,7 @@ export async function DELETE(request) {
 
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
 
     const staffRow = await client.query('SELECT * FROM staff WHERE id = $1', [id]);
     if (!staffRow.rows.length) {

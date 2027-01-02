@@ -1,3 +1,4 @@
+import { beginAs } from '@/lib/history/write.js';
 import { NextResponse } from 'next/server';
 import { query, getPool } from '@/lib/db.js';
 import { requirePermission } from '@/lib/permissions.js';
@@ -33,7 +34,7 @@ export async function POST(request) {
 
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
     let result;
 
     switch (action) {

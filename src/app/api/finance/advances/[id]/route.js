@@ -8,7 +8,7 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const { status, approved_by } = await request.json();
+    const { status } = await request.json();
 
     if (!status) {
       return NextResponse.json({ error: 'Status required' }, { status: 400 });
@@ -19,14 +19,19 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
+    // Money that goes out or comes back has to be recorded, and only Payroll does that.
+    if (status === 'disbursed' || status === 'recovered') {
+      return NextResponse.json({ error: 'Pay it out under Payroll, Advances. Then the money is recorded as well.' }, { status: 409 });
+    }
+
     let updateQuery = `UPDATE salary_advances 
                       SET status = $1, updated_at = NOW()`;
-    const params = [status];
+    const values = [status];
     let paramIndex = 2;
 
-    if (status === 'approved' && approved_by) {
+    if (status === 'approved') { // whoever is signed in, never a name that was sent
       updateQuery += `, approved_by = $${paramIndex}, approved_at = NOW()`;
-      params.push(approved_by);
+      values.push(perm.auth.userId);
       paramIndex++;
     }
 
@@ -35,9 +40,9 @@ export async function PATCH(request, { params }) {
     }
 
     updateQuery += ` WHERE id = $${paramIndex} RETURNING *`;
-    params.push(id);
+    values.push(id);
 
-    const result = await query(updateQuery, params);
+    const result = await query(updateQuery, values);
 
     if (!result.rows.length) {
       return NextResponse.json({ error: 'Salary advance not found' }, { status: 404 });

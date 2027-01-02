@@ -10,6 +10,7 @@ import { Shield, Plus, X, Check, Trash2, ChevronRight, Lock, Layers, Search, Bui
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
 import { confirmDangerous } from '@/lib/confirm';
+import ReadyRoles from '@/components/roles/ReadyRoles';
 
 // Dynamic — no hardcoded hierarchy labels
 const getHierarchyLabel = (level) => {
@@ -29,6 +30,7 @@ export default function AdminRolesPage() {
   const [selectedRole, setSelectedRole] = useState(null);
   const [rolePermissions, setRolePermissions] = useState([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [showReady, setShowReady] = useState(false);
   const [newRoleName, setNewRoleName] = useState('');
   const [newRoleDescription, setNewRoleDescription] = useState('');
   const [newRoleHierarchy, setNewRoleHierarchy] = useState(4);
@@ -92,7 +94,7 @@ export default function AdminRolesPage() {
     if (!selectedRole) return;
     setSaving(true);
     try {
-      await fetchWithAuth(`/api/admin/roles/${selectedRole.id}`, {
+      const saved = await fetchWithAuth(`/api/admin/roles/${selectedRole.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -103,6 +105,8 @@ export default function AdminRolesPage() {
           alias: editAlias || null,
         }),
       });
+      const answer = await saved.json().catch(() => ({}));
+      if (answer.success) toast.success('Role saved'); else toast.error(answer.error || 'The role was not saved.');
       fetchData();
     } catch (err) {
       console.error(err);
@@ -328,6 +332,8 @@ export default function AdminRolesPage() {
           <h1 className="text-2xl font-bold text-foreground">Roles & Permissions</h1>
           <p className="text-sm text-muted-foreground mt-1">{roles.length} roles configured &middot; Enterprise RBAC with hierarchy enforcement</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <button onClick={() => setShowReady(true)} className="px-4 py-2 rounded-xl text-sm font-medium border border-border text-foreground hover:bg-muted">Ready-made roles</button>
         <button
           onClick={() => { setShowCreate(true); setSelectedRole(null); }}
           className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white transition-opacity hover:opacity-90"
@@ -336,7 +342,10 @@ export default function AdminRolesPage() {
           <Plus size={16} />
           New Role
         </button>
+        </div>
       </div>
+
+      {showReady && <ReadyRoles onClose={() => setShowReady(false)} onMade={fetchData} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6">
         {/* Role List */}

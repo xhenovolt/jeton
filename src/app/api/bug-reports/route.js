@@ -8,8 +8,8 @@ import { RIGHTS } from '@/lib/change-rights.js';
 // GET /api/bug-reports — List bugs with filtering
 export async function GET(request) {
   try {
-    const auth = await verifyAuth(request);
-    if (!auth) return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    const perm = await requireAnyPermission(request, ['bug_tracking.view', 'issue_intelligence.view', 'systems.view', ...RIGHTS.bugs.change]);
+    if (perm instanceof NextResponse) return perm;
 
     const { searchParams } = new URL(request.url);
     const system_id = searchParams.get('system_id');

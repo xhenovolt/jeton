@@ -1,3 +1,4 @@
+import { mayNot } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -125,6 +126,9 @@ export async function POST(request) {
         { success: false, error: 'full_name (or first_name / last_name) is required' }, { status: 400 });
     }
 
+    const not = await mayNot(auth, { roles: [body.role_id] });
+    if (not) return not;
+
     const inserted = await query(
       `INSERT INTO staff
          (name, email, phone, position, role_id, department_id,
@@ -169,6 +173,14 @@ export async function PUT(request) {
     const body = await request.json();
     const { id } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    const now = (await query('SELECT role_id, email, status FROM staff WHERE id = $1', [id])).rows[0];
+    const other = (k, v) => v !== undefined && String(v ?? '') !== String(now?.[k] ?? '');
+    const not = await mayNot(auth, {
+      staff: other('role_id', body.role_id) || other('email', body.email) || other('status', body.employment_status ?? body.status) ? [id] : [],
+      roles: other('role_id', body.role_id) ? [body.role_id || 'none'] : [],
+    });
+    if (not) return not;
 
     // Map the HR vocabulary onto the canonical staff columns.
     const COLUMN_FOR = {

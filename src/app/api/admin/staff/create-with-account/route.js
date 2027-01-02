@@ -1,3 +1,5 @@
+import { mayNot } from '@/lib/role-guard.js';
+import { beginAs } from '@/lib/history/write.js';
 import { Pool } from 'pg';
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
@@ -20,10 +22,14 @@ export async function POST(req) {
   const perm = await requirePermission(req, 'staff.assign_any_role');
   if (perm instanceof NextResponse) return perm;
 
+  const body = await req.json().catch(() => ({}));
+  const not = await mayNot(perm.auth, { roles: [body.role_name] });
+  if (not) return not;
+
   const client = await pool.connect();
 
   try {
-    const { staff_name, staff_email, username, password, role_name, department_id } = await req.json();
+    const { staff_name, staff_email, username, password, role_name, department_id } = body;
     
     if (!staff_name || !staff_email || !username || !password) {
       return NextResponse.json(
@@ -32,7 +38,7 @@ export async function POST(req) {
       );
     }
     
-    await client.query('BEGIN');
+    await beginAs(client);
     
     try {
       // 1. Get or create role

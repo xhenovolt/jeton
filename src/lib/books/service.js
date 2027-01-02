@@ -601,3 +601,21 @@ export async function toCheck(s, { noRate }) {
     differences: accountsNow.rows.filter((a) => cents(a.jeton) !== cents(a.books)),
   };
 }
+
+/** What a second person reads before a hand-written entry, its reversal, or the closing of a month. Nothing when it would be refused anyway. */
+export async function costOf(what, b) {
+  const s = await settings(); if (!s) return null; const link = '/app/finance/books';
+  if (what === 'close') {
+    const to = monthEnd(s.closed_through ? addDays(s.closed_through, 1) : s.start_date);
+    return to < today() ? { kind: 'close', always: true, what: `Accounting of ${to.slice(0, 7)} closed`, amount: 0, details: [['Up to', to]], link } : null;
+  }
+  const say = (text, lines, more = []) => ({ kind: 'journal', what: text, amount: lines.reduce((n, l) => n + Number(l.debit || 0), 0), details: [...more, ...lines.map((l) => [Number(l.debit) > 0 ? 'Debit' : 'Credit', `${l.name}, UGX ${(Number(l.debit) || Number(l.credit) || 0).toLocaleString('en-US')}`])], link });
+  if (what === 'undo') {
+    if (!UUID.test(b.id ?? '')) return null;
+    const list = (await query(`SELECT e.description, e.entry_date::text AS day, a.name, l.debit::float, l.credit::float FROM gl_entries e JOIN gl_lines l ON l.entry_id = e.id JOIN gl_accounts a ON a.id = l.account_id WHERE e.id = $1 AND e.kind = 'manual' ORDER BY l.id`, [b.id])).rows;
+    return list.length ? say(`Reversed in Accounting: ${list[0].description}`, list, [['Written on', list[0].day]]) : null;
+  }
+  if (!Array.isArray(b.lines) || !b.lines.length || !b.lines.every((l) => UUID.test(l?.account ?? ''))) return null;
+  const names = new Map((await query('SELECT id, name FROM gl_accounts WHERE id = ANY($1::uuid[])', [b.lines.map((l) => l.account)])).rows.map((a) => [a.id, a.name]));
+  return say(`Written in Accounting: ${String(b.description ?? '').slice(0, 200)}`, b.lines.map((l) => ({ ...l, name: names.get(l.account) ?? 'an account' })), [['Date', b.date]]);
+}

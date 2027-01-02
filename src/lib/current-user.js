@@ -7,6 +7,7 @@
 import { cookies } from 'next/headers.js';
 import { getSession, getSessionFromCookies } from './session.js';
 import { findUserById } from './auth.js';
+import { begin } from './history/who.js';
 
 /**
  * Get the current authenticated user
@@ -14,6 +15,7 @@ import { findUserById } from './auth.js';
  * @returns {Promise<Object|null>} User object or null if not authenticated
  */
 export async function getCurrentUser() {
+  const by = begin(); // before the first await
   try {
     const cookieStore = await cookies();
     
@@ -38,6 +40,7 @@ export async function getCurrentUser() {
       return null;
     }
 
+    by.user = user.id;
     // Return user object without sensitive fields
     // NOTE: users table has no is_superadmin column — derive from role field
     return {

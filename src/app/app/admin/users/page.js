@@ -56,7 +56,8 @@ export default function AdminUsersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(editForm),
       });
-      if ((await res.json()).success) { toast.success('User updated'); setEditUser(null); fetchUsers(); }
+      const json = await res.json();
+      if (json.success) { toast.success('User updated'); setEditUser(null); fetchUsers(); } else toast.error(json.error || 'The user was not changed.');
     } catch (err) { console.error(err); } finally { setSaving(false); }
   };
 

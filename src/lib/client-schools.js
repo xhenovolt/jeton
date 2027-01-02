@@ -2,6 +2,7 @@
  * Which client each DRAIS school belongs to. DRAIS owns the school and Jeton owns the client; this is only the link,
  * by DRAIS's own school number. A school has one client, and a client may have many schools.
  */
+import { beginAs } from './history/write.js';
 import { query, getPool } from '@/lib/db.js';
 
 /** Same text as migrations/996_client_schools.sql (a test compares them). */
@@ -44,7 +45,7 @@ export async function schoolsOfClient(clientId, withMoney) {
 export async function linkSchool({ school, clientId, contact, userId }) {
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
     await client.query('SELECT pg_advisory_xact_lock(996)'); // one link at a time, so a client is not made twice
     await client.query(CLIENT_SCHOOLS_SCHEMA);
     let row; let made = false;

@@ -41,34 +41,34 @@ export async function GET(request, { params }) {
       LEFT JOIN users u_updated ON si.updated_by = u_updated.id
       WHERE si.system_id = $1 AND (si.is_public = true OR si.created_by = $2 OR $3 = 'admin')
     `;
-    const params = [id, auth.userId, auth.role];
+    const values = [id, auth.userId, auth.role];
 
     // Optional filters
     if (category) {
-      params.push(category);
-      sql += ` AND si.category = $${params.length}`;
+      values.push(category);
+      sql += ` AND si.category = $${values.length}`;
     }
 
     if (tags) {
       const tagsArray = tags.split(',').map(t => t.trim());
-      params.push(tagsArray);
-      sql += ` AND si.tags && $${params.length}`;
+      values.push(tagsArray);
+      sql += ` AND si.tags && $${values.length}`;
     }
 
     if (search) {
-      params.push(search);
-      sql += ` AND (si.search_vector @@ plainto_tsquery('english', $${params.length}) OR si.title ILIKE '%' || $${params.length} || '%')`;
+      values.push(search);
+      sql += ` AND (si.search_vector @@ plainto_tsquery('english', $${values.length}) OR si.title ILIKE '%' || $${values.length} || '%')`;
     }
 
     // Count total before pagination
-    const countResult = await query(`SELECT COUNT(*) as count FROM (${sql}) as filtered_results`, params);
+    const countResult = await query(`SELECT COUNT(*) as count FROM (${sql}) as filtered_results`, values);
     const total = parseInt(countResult.rows[0].count, 10);
 
     // Add pagination and ordering
-    sql += ` ORDER BY si.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
-    params.push(limit, offset);
+    sql += ` ORDER BY si.created_at DESC LIMIT $${values.length + 1} OFFSET $${values.length + 2}`;
+    values.push(limit, offset);
 
-    const result = await query(sql, params);
+    const result = await query(sql, values);
 
     return NextResponse.json({
       success: true,

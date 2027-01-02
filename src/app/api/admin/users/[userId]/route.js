@@ -1,3 +1,4 @@
+import { mayNot } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -24,6 +25,9 @@ export async function PUT(request, { params }) {
     const { auth } = perm;
     const { userId } = await params;
     const body = await request.json();
+    const now = (await query('SELECT role FROM users WHERE id = $1', [userId])).rows[0];
+    const not = await mayNot(auth, { users: [userId], roles: body.role !== undefined && body.role !== now?.role ? [body.role] : [] });
+    if (not) return not;
     const fields = ['name','role','status','is_active'];
     const updates = [];
     const values = [];

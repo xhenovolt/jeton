@@ -8,12 +8,12 @@ import { useToast } from '@/components/ui/Toast';
 
 const URL = '/api/payment-approvals';
 function Form({ d, reload }) {
-  const { showToast } = useToast(); const [on, setOn] = useState(d.settings.on); const [amount, setAmount] = useState(String(d.settings.amount)); const [kinds, setKinds] = useState(d.settings.kinds); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  useEffect(() => { setOn(d.settings.on); setAmount(Number(d.settings.amount).toLocaleString('en-US')); setKinds(d.settings.kinds); }, [d.settings]);
+  const { showToast } = useToast(); const [on, setOn] = useState(d.settings.on); const [amount, setAmount] = useState(String(d.settings.amount)); const [kinds, setKinds] = useState(d.settings.kinds); const [addUp, setAddUp] = useState(!!d.settings.addUp); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  useEffect(() => { setOn(d.settings.on); setAmount(Number(d.settings.amount).toLocaleString('en-US')); setKinds(d.settings.kinds); setAddUp(!!d.settings.addUp); }, [d.settings]);
   const n = Number(amount.replace(/[,\s]/g, '')); const others = d.approvers.filter((p) => !p.me); const locked = !d.superadmin;
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await sendJson(URL, { on, amount: amount.trim() ? n : NaN, kinds }, 'PUT'); showToast(on ? `Payments above ${ugx(n)} now need a second person` : 'The approval limit is off', 'success'); reload(); } catch (x) { setError(x.message); }
+    try { await sendJson(URL, { on, amount: amount.trim() ? n : NaN, kinds, addUp }, 'PUT'); showToast(on ? `Payments above ${ugx(n)} now need a second person` : 'The approval limit is off', 'success'); reload(); } catch (x) { setError(x.message); }
     setBusy(false);
   };
   return (
@@ -23,7 +23,7 @@ function Form({ d, reload }) {
           <label className="flex items-center gap-3 text-sm font-medium text-foreground"><input type="checkbox" className="h-4 w-4 accent-primary" checked={on} onChange={(e) => setOn(e.target.checked)} />Large payments need a second person</label>
           <label className="block max-w-xs text-sm font-medium text-foreground">Above this amount (UGX)<input inputMode="numeric" className={`${field} mt-1 tabular-nums`} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
           <div><p className="text-sm font-medium text-foreground">For</p><div className="mt-2 space-y-2">{Object.entries(d.kinds).map(([k, label]) => <label key={k} className="flex items-center gap-3 text-sm text-foreground"><input type="checkbox" className="h-4 w-4 accent-primary" checked={kinds.includes(k)} onChange={(e) => setKinds(e.target.checked ? [...kinds, k] : kinds.filter((x) => x !== k))} />{label}</label>)}</div></div>
-          <p className="text-sm text-muted-foreground">Each payment is looked at by itself. Several smaller ones are not added up.</p>
+          <label className="flex items-start gap-3 text-sm text-foreground"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={addUp} onChange={(e) => setAddUp(e.target.checked)} /><span>Add up smaller payments<span className="block text-muted-foreground">Payments of the same kind by one person within 24 hours count together. Otherwise each payment is looked at by itself.</span></span></label>
           {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           {locked ? <p className="text-sm text-muted-foreground">Only a superadmin can change this.</p> : <Button type="submit">Save</Button>}
         </fieldset>

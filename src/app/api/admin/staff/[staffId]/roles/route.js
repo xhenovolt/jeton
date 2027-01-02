@@ -5,6 +5,7 @@
  *
  * Uses the staff_roles table for staff-level role assignments.
  */
+import { mayNot } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -54,6 +55,12 @@ export async function POST(request, { params }) {
       return NextResponse.json({ success: false, error: 'role_ids must be an array' }, { status: 400 });
     }
 
+    // The staff form sends the roles every time it is saved. The same roles again is no change, so nobody has to be allowed to make it.
+    const has = (await query('SELECT role_id::text FROM staff_roles WHERE staff_id = $1', [staffId])).rows.map((r) => r.role_id);
+    if (has.length === new Set(roleIds.map(String)).size && roleIds.every((r) => has.includes(String(r)))) return NextResponse.json({ success: true, message: 'The roles are already like this', assigned: has.length });
+    const not = await mayNot(auth, { staff: [staffId], roles: roleIds.length ? roleIds : ['none'] });
+    if (not) return not;
+
     // Authority check — a role with staff.assign_any_role (superadmins
     // satisfy this via the cache bypass) can assign any role. Without it,
     // the assigner can only grant roles strictly BELOW their own authority.
@@ -92,7 +99,7 @@ export async function POST(request, { params }) {
     const previousRoleIds = prevRoles.rows.map(r => r.role_id);
 
     // Remove all previous assignments
-    await query('DELETE FROM staff_roles WHERE staff_id = $1', [staffId]);
+    await query('DELETE FROM staff_roles WHERE staff_id = $1 AND NOT (role_id::text = ANY($2::text[]))', [staffId, roleIds.map(String)]);
 
     // Insert new assignments
     let assigned = 0;
@@ -149,6 +156,9 @@ export async function DELETE(request, { params }) {
     if (!role_id) {
       return NextResponse.json({ success: false, error: 'role_id is required' }, { status: 400 });
     }
+
+    const not = await mayNot(auth, { staff: [staffId], roles: [role_id] });
+    if (not) return not;
 
     await query('DELETE FROM staff_roles WHERE staff_id = $1 AND role_id = $2', [staffId, role_id]);
 

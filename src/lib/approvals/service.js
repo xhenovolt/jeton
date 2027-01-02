@@ -3,12 +3,12 @@ import { query } from '../db.js';
 import { hasPermission } from '../permissions.js';
 import { logAuthEvent } from '../audit.js';
 import { createNotification } from '../communication-notifications.js';
-import { APPROVALS_SCHEMA } from './schema.js';
+import { APPROVALS_SCHEMA, SUMS_SCHEMA } from './schema.js';
 import { DAYS, KINDS, SETTINGS, cleanSettings, no } from './rules.js';
 
 let ready;
 const ensure = () => (ready ??= (async () => {
-  await query(APPROVALS_SCHEMA);
+  await query(APPROVALS_SCHEMA); await query(SUMS_SCHEMA);
   await query(`INSERT INTO permissions (module, action, description, name) SELECT 'finance', 'approve', 'Approve payments above the approval limit', 'finance.approve' WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE module = 'finance' AND action = 'approve')`)
     .catch((e) => console.error('[approvals] permission', e.message));
 })().catch((e) => { ready = null; throw e; }));
@@ -83,13 +83,19 @@ export async function take(auth, p, meta) {
   if (!made) return { busy: (await rows(`SELECT state FROM payment_approvals WHERE asked_by = $1 AND mark = $2 AND state IN ('waiting', 'approved', 'using')`, key))[0]?.state === 'using' };
   const others = (await approvers()).filter((x) => x.id !== auth.userId);
   await logAuthEvent('PAYMENT_APPROVAL_ASKED', auth.userId, { request: made.id, kind: KINDS[p.kind], what: p.what, amount: p.amount, currency: p.currency }, meta);
-  await tell(others.map((x) => x.id), auth.userId, 'A payment needs your approval', `${p.what}, ${p.currency} ${Number(p.amount).toLocaleString('en-US')}`, 'warning');
+  await tell(others.map((x) => x.id), auth.userId, p.always ? 'Something needs your approval' : 'A payment needs your approval', p.always ? p.what : `${p.what}, ${p.currency} ${Number(p.amount).toLocaleString('en-US')}`, 'warning');
   return { others };
 }
 export async function settle(id, state, auth, meta) {
   const r = (await rows(`UPDATE payment_approvals SET state = $2 WHERE id = $1 AND state IN ('using', 'unclear') RETURNING what`, [id, state]))[0];
   if (r) await logAuthEvent(state === 'used' ? 'PAYMENT_APPROVAL_USED' : state === 'approved' ? 'PAYMENT_APPROVAL_KEPT' : 'PAYMENT_APPROVAL_UNCLEAR', auth.userId, { request: id, what: r.what }, meta);
 }
+/** Counts a small payment before it is carried out, so two at the same moment see each other. Gives everything of the last 24 hours. */
+export async function countSmall(userId, kind, ugx) {
+  await ensure(); const id = (await rows('INSERT INTO payment_day_sums (who, kind, ugx) VALUES ($1, $2, $3) RETURNING id', [userId, kind, ugx]))[0].id;
+  return { id, sum: (await rows(`SELECT SUM(ugx)::float AS sum FROM payment_day_sums WHERE who = $1 AND kind = $2 AND at > NOW() - INTERVAL '24 hours'`, [userId, kind]))[0].sum };
+}
+export const forgetSmall = (id) => query('DELETE FROM payment_day_sums WHERE id = $1', [id]);
 /** Latest known price of each currency in UGX. */
 export async function ratesNow() {
   try { return new Map((await rows(`SELECT DISTINCT ON (from_currency) from_currency AS c, rate::float AS r FROM exchange_rates WHERE to_currency = 'UGX' ORDER BY from_currency, effective_date DESC, created_at DESC`)).map((x) => [x.c, x.r])); } catch (e) { if (e?.code === '42P01') return new Map(); throw e; }

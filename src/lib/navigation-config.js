@@ -319,7 +319,8 @@ export const menuItems = [
       { label: 'Backups', href: '/app/admin/backups', description: 'System backups & restore', permission: 'backups.view' },
       // No role has this permission, so only a superadmin sees it. The server checks for superadmin as well.
       { label: 'Database', href: '/app/admin/database', description: 'Run migrations and SQL', permission: 'database.superadmin' },
-      { label: 'Audit Logs', href: '/app/admin/audit-logs', description: 'System audit trail', permission: 'audit.view' },
+      { label: 'Audit Logs', href: '/app/admin/audit-logs', description: 'Who changed what, and when', permission: 'audit.view' },
+      { label: 'Control Check', href: '/app/admin/control-check', description: 'Who can do too much, and what is not protected', permission: 'audit.view' },
       { label: 'Identity Debug', href: '/app/admin/debug', description: 'User–Staff–Role integrity checker', permission: 'users.view', minHierarchy: 1 },
       { label: 'DRAIS Health',    href: '/app/admin/drais/health', description: 'DRAIS Platform v1 shadow-consumer observability', permission: 'audit.view' },
     ],

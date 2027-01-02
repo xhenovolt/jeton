@@ -10,7 +10,7 @@ const STATE = {
   waiting: ['Waiting', 'warn'], approved: ['Approved', 'good'], rejected: ['Not approved', 'bad'], withdrawn: ['Closed', 'plain'], expired: ['Too old', 'plain'],
   using: ['Being carried out', 'warn'], used: ['Done', 'good'], unclear: ['Check this', 'bad'],
 };
-const price = (r) => (r.currency === 'UGX' ? ugx(r.amount) : `${r.currency} ${num(r.amount)}`);
+const price = (r) => (!r.amount ? 'no amount' : r.currency === 'UGX' ? ugx(r.amount) : `${r.currency} ${num(r.amount)}`);
 const What = ({ r, open }) => (
   <div className="min-w-0 max-w-xl"><p className="break-words font-medium text-foreground">{r.what}</p>
     <dl className="mt-0.5 text-xs font-normal text-muted-foreground">{r.details.map(([k, v], i) => <div key={i} className="break-words"><dt className="inline">{k}: </dt><dd className="inline">{v}</dd></div>)}</dl>

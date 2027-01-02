@@ -2,6 +2,7 @@
  * GET /api/admin/roles/[roleId]/permissions - List permissions for a role
  * POST /api/admin/roles/[roleId]/permissions - Replace role permissions
  */
+import { ownRole, setRoleRights } from '@/lib/role-guard.js';
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
@@ -54,16 +55,9 @@ export async function POST(request, { params }) {
       return NextResponse.json({ success: false, error: 'Role not found' }, { status: 404 });
     }
 
-    // Replace all permissions atomically
-    await query('DELETE FROM role_permissions WHERE role_id = $1', [roleId]);
-
-    if (permissionIds.length > 0) {
-      const valuesClause = permissionIds.map((_, i) => `($1, $${i + 2})`).join(', ');
-      await query(
-        `INSERT INTO role_permissions (role_id, permission_id) VALUES ${valuesClause} ON CONFLICT DO NOTHING`,
-        [roleId, ...permissionIds]
-      );
-    }
+    const not = await ownRole(auth, roleId);
+    if (not) return not;
+    await setRoleRights(roleId, permissionIds);
 
     const meta = extractRbacMetadata(request);
     await logRbacEvent({
@@ -118,6 +112,9 @@ export async function PATCH(request, { params }) {
     if (!roleCheck.rows[0]) {
       return NextResponse.json({ success: false, error: 'Role not found' }, { status: 404 });
     }
+
+    const not = await ownRole(auth, roleId);
+    if (not) return not;
 
     // Protect system roles from accidental permission removal
     if (roleCheck.rows[0].is_system && !enabled) {

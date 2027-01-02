@@ -96,7 +96,7 @@ export default function SalaryAdvancesPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-3xl font-bold">Salary Advances</h1>
-          <p className="text-sm text-muted-foreground mt-1">To pay one out from an account and take it back from salaries, use <a href="/app/payroll?tab=advances" className="text-blue-600 hover:underline">Payroll</a>. “Mark Disbursed” here records no money.</p>
+          <p className="text-sm text-muted-foreground mt-1">To pay one out from an account and take it back from salaries, use <a href="/app/payroll?tab=advances" className="text-blue-600 hover:underline">Payroll</a>.</p>
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
@@ -193,12 +193,7 @@ export default function SalaryAdvancesPage() {
                   </div>
                 )}
                 {advance.status === 'approved' && (
-                  <button
-                    onClick={() => updateStatus(advance.id, 'disbursed')}
-                    className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
-                  >
-                    Mark Disbursed
-                  </button>
+                  <a href="/app/payroll?tab=advances" className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700">Pay it out in Payroll</a>
                 )}
               </div>
             </div>

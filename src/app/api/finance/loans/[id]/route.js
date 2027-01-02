@@ -8,7 +8,7 @@ export async function PATCH(request, { params }) {
 
   try {
     const { id } = await params;
-    const { status, approved_by } = await request.json();
+    const { status } = await request.json();
 
     if (!status) {
       return NextResponse.json({ error: 'Status required' }, { status: 400 });
@@ -21,12 +21,12 @@ export async function PATCH(request, { params }) {
 
     let updateQuery = `UPDATE employee_loans 
                       SET status = $1, updated_at = NOW()`;
-    const params = [status];
+    const values = [status];
     let paramIndex = 2;
 
-    if (status === 'approved' && approved_by) {
+    if (status === 'approved') { // whoever is signed in, never a name that was sent
       updateQuery += `, approved_by = $${paramIndex}, approved_at = NOW()`;
-      params.push(approved_by);
+      values.push(perm.auth.userId);
       paramIndex++;
     }
 
@@ -35,9 +35,9 @@ export async function PATCH(request, { params }) {
     }
 
     updateQuery += ` WHERE id = $${paramIndex} RETURNING *`;
-    params.push(id);
+    values.push(id);
 
-    const result = await query(updateQuery, params);
+    const result = await query(updateQuery, values);
 
     if (!result.rows.length) {
       return NextResponse.json({ error: 'Loan not found' }, { status: 404 });

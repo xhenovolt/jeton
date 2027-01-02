@@ -8,7 +8,7 @@ test('the tables are the same in the migration and in the code', () => assert.eq
 
 test('off until somebody switches it on, and only for the kinds chosen', () => {
   assert.equal(needsSecond(SETTINGS, 'spend', 9e9), false); const s = cleanSettings({ on: true, amount: 1000, kinds: ['spend', 'nonsense'] });
-  assert.deepEqual(s, { on: true, amount: 1000, kinds: ['spend'] });
+  assert.deepEqual(s, { on: true, amount: 1000, addUp: false, kinds: ['spend'] });
   assert.deepEqual([needsSecond(s, 'spend', 1000), needsSecond(s, 'spend', 1001), needsSecond(s, 'transfer', 5000), needsSecond(s, 'spend', null)], [false, true, false, true]);
   for (const bad of [{ on: true, amount: '', kinds: [] }, { on: true, amount: -1, kinds: ['spend'] }, { on: true, amount: 1.5, kinds: ['spend'] }, { on: true, amount: null, kinds: null }]) assert.throws(() => cleanSettings(bad));
 });

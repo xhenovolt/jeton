@@ -306,11 +306,13 @@ export default function StaffPage() {
         // For edits, sync roles via staff_roles
         if (editId && staffId && selectedRoleIds.length >= 0) {
           try {
-            await fetchWithAuth(`/api/admin/staff/${staffId}/roles`, {
+            const given = await fetchWithAuth(`/api/admin/staff/${staffId}/roles`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ role_ids: selectedRoleIds }),
             });
+            const answer = await given.json().catch(() => ({}));
+            if (!answer.success) toast.error(answer.error || 'The roles were not changed.', { duration: 10000 });
           } catch {}
         }
         const msg = editId

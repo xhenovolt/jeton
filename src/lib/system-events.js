@@ -10,6 +10,7 @@
  *   await dispatch('deal_created', { entityType: 'deal', entityId: deal.id, description: '...', metadata: {...}, actorId: auth.userId });
  */
 
+import { beginAs } from './history/write.js';
 import { query, getPool } from '@/lib/db.js';
 
 /**
@@ -300,7 +301,7 @@ const NOTIFICATION_MAP = {
 export async function withTransaction(fn) {
   const client = await getPool().connect();
   try {
-    await client.query('BEGIN');
+    await beginAs(client);
     const result = await fn(client);
     await client.query('COMMIT');
     return result;
