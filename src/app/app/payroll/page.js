@@ -56,7 +56,7 @@ function People({ may, settings }) {
   return (
     <Loaded load={load}>{({ people }) => (
       <Panel flush title="People and their pay" note="Everybody in Staff who still works here.">
-        <Rows rows={people} id={(p) => p.id} empty="There is nobody in Staff yet. Add people under Company, Staff." cols={[
+        <Rows rows={people} id={(p) => p.id} empty="There is nobody in Staff yet. Add people under People, Team." cols={[
           { label: 'Name', cell: (p) => <div>{p.name}{p.position && <div className="text-xs font-normal text-muted-foreground">{p.position}</div>}</div> },
           { label: 'Monthly pay', right: true, cell: (p) => (p.salary ? `${p.currency} ${money(p.salary)}` : <span className="text-muted-foreground">Not set</span>) },
           { label: 'Extras', cell: (p) => (p.extras.length ? p.extras.map((x) => `${x.name} ${x.take ? '−' : '+'}${money(x.amount)}`).join(', ') : '–') },
@@ -110,7 +110,7 @@ function Advances({ d, onDone }) {
     { name: 'perMonth', label: 'Take back each month (optional)', type: 'number', min: 1, help: 'Empty: all of it from the next salary.' }, { name: 'reason', label: 'What it is for', required: true, maxLength: 250 }], body: (v) => v, send: (_, b) => send({ action: 'add', ...b }), done: 'Advance saved' });
   const act = (a, action, title, text, button, more) => () => setAsk({ title, text, button, ...more, body: (v) => v, send: (_, b) => send({ action, id: a.id, ...b }), done: 'Done' });
   return (
-    <Loaded load={load}>{({ advances }) => (!advances ? <Problem error={{ message: 'The table for advances is missing. Run migration 949 under Admin, Database.' }} /> : (
+    <Loaded load={load}>{({ advances }) => (!advances ? <Problem error={{ message: 'The table for advances is missing. Run migration 949 under Control and Security, Database.' }} /> : (
       <Panel flush title="Advances" note="Once an advance is given, pay runs take it back by themselves." actions={d.may.manage && <Button size="sm" variant="outline" disabled={!people.data} onClick={add}><Plus className="mr-1.5 h-4 w-4" /> New advance</Button>}>
         <Rows rows={advances} id={(a) => a.id} empty="No advances yet." cols={[
           { label: 'Name', cell: (a) => <div>{a.name ?? 'No longer in Staff'}<div className="text-xs font-normal text-muted-foreground">{a.reason}</div></div> },

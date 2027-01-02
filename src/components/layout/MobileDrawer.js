@@ -1,12 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronDown, LogOut } from 'lucide-react';
-import { menuItems as configMenuItems } from '@/lib/navigation-config';
-import { filterMenuByPermissions } from '@/lib/nav-permissions';
+import { startsSection, useNav } from '@/components/layout/use-nav';
 import { JetonIcon } from '@/components/Logo';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 
@@ -23,29 +21,12 @@ import { usePermissions } from '@/components/providers/PermissionProvider';
  * - User profile section
  */
 export function MobileDrawer({ isOpen, onClose }) {
-  const pathname = usePathname();
   const drawerRef = useRef(null);
   const closeButtonRef = useRef(null);
-  const { user: permUser, hasPermission, hasModuleAccess, hierarchyLevel, loading: permLoading } = usePermissions();
-  const navMenuItems = useMemo(
-    // filterMenuByPermissions returns null while permissions are loading
-    // WITHOUT a cache (see nav-permissions.js). Coerce to [] for the
-    // mobile drawer — the desktop sidebar has a skeleton, but the mobile
-    // drawer is only open when the user tapped it, so a brief blank is
-    // acceptable rather than a busy skeleton on a small screen.
-    () => filterMenuByPermissions(configMenuItems, {
-      user: permUser, permLoading, hierarchyLevel, hasPermission, hasModuleAccess,
-    }) || [],
-    [permUser, permLoading, hierarchyLevel, hasPermission, hasModuleAccess]
-  );
-  const [expandedSections, setExpandedSections] = useState({
-    Operations: false,
-    'Sales & CRM': false,
-    Investments: false,
-    Finance: false,
-    'Intellectual Property': false,
-    Admin: false,
-  });
+  const { user: permUser } = usePermissions();
+  const { items, here, group, open: expandedSections, toggle: toggleSection } = useNav();
+  const navMenuItems = items ?? [];
+  useEffect(() => { if (isOpen) document.querySelector('#phone-menu [aria-current="page"]')?.scrollIntoView({ block: 'center' }); }, [isOpen]);
 
   /**
    * Handle ESC key to close drawer
@@ -78,21 +59,12 @@ export function MobileDrawer({ isOpen, onClose }) {
     }
   }, [isOpen, onClose]);
 
-  const toggleSection = (section) => {
-    setExpandedSections((prev) => ({
-      ...prev,
-      [section]: !prev[section],
-    }));
-  };
-
-  const isActive = (href) => pathname === href;
-
-  const isParentActive = (submenu) => {
-    return submenu?.some((item) => pathname === item.href);
-  };
+  const isActive = (href) => href === here;
 
   const handleLogout = async () => {
     try {
+      // The next person must not see this menu for a moment.
+      try { localStorage.removeItem('jeton.auth.v1'); } catch { /* ignore */ }
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'include',
@@ -134,7 +106,7 @@ export function MobileDrawer({ isOpen, onClose }) {
         animate={{ x: 0 }}
         exit={{ x: '-100%' }}
         transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="md:hidden fixed left-0 top-0 bottom-0 w-64 bg-background border-r border-border z-50 overflow-y-auto flex flex-col"
+        className="md:hidden fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] bg-background border-r border-border z-50 overflow-y-auto flex flex-col"
         role="dialog"
         aria-modal="true"
         aria-label="Navigation drawer"
@@ -143,7 +115,7 @@ export function MobileDrawer({ isOpen, onClose }) {
         <div className="flex items-center justify-between p-6 border-b border-border sticky top-0 bg-background z-10">
           <div className="flex items-center gap-2">
             <JetonIcon size={32} />
-            <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+            <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-600 bg-clip-text text-transparent">
               Jeton
             </h1>
           </div>
@@ -184,14 +156,15 @@ export function MobileDrawer({ isOpen, onClose }) {
         </motion.div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
+        <nav id="phone-menu" aria-label="Main" className="flex-1 py-4 px-2 space-y-1">
           <AnimatePresence>
             {navMenuItems.map((item, index) => {
               const Icon = item.icon;
               const hasSubmenu = item.submenu && item.submenu.length > 0;
               const isExpanded = expandedSections[item.label];
               const isItemActive = isActive(item.href);
-              const isParentItemActive = isParentActive(item.submenu);
+              const isParentItemActive = hasSubmenu && item.label === group;
+              const heading = startsSection(navMenuItems, index) && <p className={`px-4 pb-1 text-xs font-medium text-muted-foreground ${index > 0 ? 'pt-4' : ''}`}>{item.section}</p>;
 
               if (!hasSubmenu) {
                 // Direct link
@@ -201,10 +174,12 @@ export function MobileDrawer({ isOpen, onClose }) {
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -20 }}
-                    transition={{ delay: index * 0.03 }}
+                    transition={{ delay: Math.min(index, 8) * 0.02 }}
                   >
+                    {heading}
                     <Link
                       href={item.href}
+                      aria-current={isItemActive ? 'page' : undefined}
                       onClick={handleLinkClick}
                       className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                         isItemActive
@@ -231,14 +206,16 @@ export function MobileDrawer({ isOpen, onClose }) {
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -20 }}
-                    transition={{ delay: index * 0.03 }}
+                    transition={{ delay: Math.min(index, 8) * 0.02 }}
                   >
+                    {heading}
                     {/* Parent Button */}
                     <button
+                      aria-expanded={!!isExpanded}
                       onClick={() => toggleSection(item.label)}
                       className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
                         isParentItemActive
-                          ? 'bg-purple-600/10 text-purple-600 dark:text-purple-400 font-medium'
+                          ? 'bg-blue-600/10 text-blue-600 dark:text-blue-400 font-medium'
                           : 'text-foreground hover:bg-muted dark:hover:bg-muted'
                       }`}
                     >
@@ -253,7 +230,7 @@ export function MobileDrawer({ isOpen, onClose }) {
                       {isParentItemActive && (
                         <motion.div
                           layoutId="activeMobileParentIndicator"
-                          className="ml-auto w-1 h-6 bg-purple-600 rounded-r-lg"
+                          className="ml-auto w-1 h-6 bg-blue-600 rounded-r-lg"
                         />
                       )}
                     </button>
@@ -278,8 +255,9 @@ export function MobileDrawer({ isOpen, onClose }) {
                               >
                                 <Link
                                   href={subitem.href}
+                                  aria-current={isActive(subitem.href) ? 'page' : undefined}
                                   onClick={handleLinkClick}
-                                  className={`block px-4 py-2 text-sm rounded-lg transition-colors ${
+                                  className={`block px-4 py-2.5 text-sm rounded-lg transition-colors ${
                                     isActive(subitem.href)
                                       ? 'text-blue-600 dark:text-blue-400 font-medium bg-blue-600/5'
                                       : 'text-muted-foreground hover:text-foreground dark:hover:text-foreground hover:bg-muted dark:hover:bg-muted'

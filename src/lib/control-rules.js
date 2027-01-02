@@ -1,4 +1,5 @@
 /** What the control check looks for. No database here, so it can be tested alone. */
+import { missing } from './people/rules.js';
 const QUIET = 90;
 /** Two rights that should not be in one hand. Superadmins are left out: they hold everything, so they are counted instead. */
 export const PAIRS = [
@@ -11,11 +12,14 @@ const STRONG = { 'roles.manage': 'change roles and rights', 'staff.assign_any_ro
 const hit = (rights, list) => list.some((r) => rights.has(r));
 
 /** people: [{ name, role, active, lastLogin, gone, rights: Set }] */
-export function findings({ people, approval, books, watch, now = new Date() }) {
+export function findings({ people, approval, books, watch, known = [], now = new Date() }) {
   const out = []; const add = (level, title, text, who = [], href = null) => out.push({ level, title, text, who, href });
   const on = people.filter((p) => p.active); const top = on.filter((p) => p.role === 'superadmin'); const rest = on.filter((p) => p.role !== 'superadmin'); const names = (l) => l.map((p) => p.name).sort();
   const gone = on.filter((p) => p.gone);
   if (gone.length) add('bad', 'People who left can still sign in', 'Their staff record is closed, but the login still works. Switch it off.', names(gone), '/app/admin/users'); else add('good', 'Nobody who left can still sign in', 'Every closed staff record has its login switched off.');
+  const unknown = known.map((p) => ({ name: p.name, lack: missing(p) })).filter((p) => p.lack.length);
+  if (unknown.length) add('look', 'People without a photo or a copy of their ID', 'Add them on the Team page, or on the page of the shareholder.', unknown.map((p) => `${p.name}: ${p.lack.join(', ')}`).sort(), '/app/staff');
+  else if (known.length) add('good', 'The company knows who everybody is', 'Every employee and shareholder has a photo and a valid ID copy.');
   const old = on.filter((p) => !p.gone && (!p.lastLogin || now - new Date(p.lastLogin) > QUIET * 864e5));
   if (old.length) add('look', `Logins not used for ${QUIET} days`, 'Switch off what nobody needs. It can be switched on again.', names(old), '/app/admin/users');
   if (top.length > 2) add('look', `${top.length} superadmins`, 'A superadmin can do everything, without a second person. One or two are enough for most companies.', names(top), '/app/admin/users');

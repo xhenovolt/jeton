@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Ask, Head, Loaded, Panel, Pill, Rows, Stat, Stats, useLoad } from '@/components/drais-control/kit';
 import { date, link } from '@/components/payroll/parts';
 import { Facts, holderAsk, Move, MoveState, Papers, pct, Print, ugx, who } from '@/components/shareholders/parts';
+import PersonFiles from '@/components/people/PersonFiles';
 import { count, HOLDER_KINDS, KINDS, MONEY_KINDS } from '@/lib/shareholders/rules';
 
 export default function ShareholderPage() {
@@ -18,6 +19,7 @@ export default function ShareholderPage() {
       <Loaded load={load}>{() => <>
         <Stats><Stat label="Shares" value={count(h.shares)} note={h.parts.length > 1 ? h.parts.map((p) => `${count(p.shares)} ${p.name}`).join(', ') : null} /><Stat label="Part of the company" value={pct(h.percent)} note={`${pct(h.votes)} of the votes`} /><Stat label="Paid for shares" value={ugx(d.totals.contributed - d.totals.back)} /><Stat label="Dividends received" value={ugx(d.totals.dividends)} note={d.totals.coming ? `${ugx(d.totals.coming)} still to be paid` : null} /></Stats>
         <Panel title="Details"><Facts rows={[['Phone', h.details.phone], ['Email', h.details.email], ['Address', h.details.address], ['ID or registration number', h.details.idNumber], ['TIN', h.details.tin], ['Login in Jeton', h.login ?? 'No login'], ['Note', h.details.note]]} /></Panel>
+        <Panel title={h.kind === 'company' ? 'Logo and registration' : 'Photo and ID'} note="Only for people who may see the share register. The shareholder does not see these copies."><PersonFiles holder={id} /></Panel>
         <Panel flush title="Share changes"><Rows rows={d.moves} id={(m) => m.id} empty="No share changes yet." cols={[{ label: 'Change', cell: (m) => <button type="button" className={`${link} text-left`} onClick={() => setOpen(m.id)}>{KINDS[m.kind]}, number {m.number}</button> }, { label: 'Who', cell: (m) => who(m) }, { label: 'Shares', right: true, cell: (m) => `${m.to_id === id ? '+' : '-'}${count(m.shares)}` }, { label: 'Date', cell: (m) => (m.done_on ? date(m.done_on) : '–') }, { label: 'Status', cell: (m) => <MoveState m={m} /> }]} /></Panel>
         {d.money.length > 0 && <Panel flush title="Money"><Rows rows={d.money} id={(x) => x.id} cols={[{ label: 'What', cell: (x) => MONEY_KINDS[x.kind] }, { label: 'Amount', right: true, cell: (x) => <span className={x.undone_at ? 'text-muted-foreground line-through' : ''}>{ugx(x.amount)}</span> }, { label: 'Account', cell: (x) => x.account ?? '–' }, { label: 'Date', cell: (x) => date(x.paid_on) }, { label: 'Reference', cell: (x) => x.reference || '–' }]} /></Panel>}
         {d.dividends.length > 0 && <Panel flush title="Dividends"><Rows rows={d.dividends} id={(x) => x.id} cols={[{ label: 'Declared', cell: (x) => date(x.declared_on) }, { label: 'Before tax', right: true, cell: (x) => ugx(x.gross) }, { label: 'Tax', right: true, cell: (x) => ugx(x.tax) }, { label: 'To pay', right: true, cell: (x) => ugx(x.net) }, { label: 'Status', cell: (x) => <Pill label={x.payment_id ? `Paid ${date(x.paid_on)}` : 'Not paid yet'} tone={x.payment_id ? 'good' : 'warn'} /> }]} /></Panel>}

@@ -4,6 +4,7 @@ import { approvalSettings } from './approvals/service.js';
 import { settings as accounting } from './books/service.js';
 import { findings } from './control-rules.js';
 import { watching } from './history/service.js';
+import { unknownPeople } from './people/service.js';
 import { getUserPermissions } from './permissions.js';
 
 const rows = async (sql, p) => (await query(sql, p)).rows;
@@ -13,6 +14,6 @@ export async function controlCheck() {
     name: j.name || j.full_name || j.email, role, active: j.is_active !== false && !['disabled', 'suspended', 'pending'].includes(j.status), lastLogin: j.last_login ?? j.last_login_at ?? j.created_at ?? null,
     gone: !!s && (s.is_active === false || ['terminated', 'inactive', 'resigned'].includes(s.status)), rights: new Set(role === 'superadmin' ? [] : await getUserPermissions(id)),
   })));
-  const [approval, books, watch] = await Promise.all([approvalSettings(), accounting(), watching()]);
-  return { at: new Date().toISOString(), list: findings({ people, approval, books, watch }) };
+  const [approval, books, watch, known] = await Promise.all([approvalSettings(), accounting(), watching(), unknownPeople()]);
+  return { at: new Date().toISOString(), list: findings({ people, approval, books, watch, known }) };
 }

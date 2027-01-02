@@ -12,7 +12,7 @@ import { CHECK_SECONDS, judge, LOST_MINUTES, network, sameName, SLOW_MINUTES, to
 import { chosen, ensureSends, getSettings, hasSends, isId, locked, numbers, rowsOf, settingsOf, spend, theRun, today } from './service.js';
 import { monthName, no } from './rules.js';
 
-const ready = async () => { if (!(await ensureSends())) no('MarzPay is not set up in this database. Run migrations 984 and 985 under Admin, Database.', 503); };
+const ready = async () => { if (!(await ensureSends())) no('MarzPay is not set up in this database. Run migrations 984 and 985 under Control and Security, Database.', 503); };
 const log = (action, userId, details) => query(`INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details) VALUES ($1, $2, 'payroll_send', $3, $4)`, [userId ?? null, action, details.send ?? null, JSON.stringify(details)]).catch((e) => console.error('[payroll] audit', e.message));
 
 /** MarzPay wallets that can pay salaries, with the Jeton account each belongs to. */

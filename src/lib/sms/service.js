@@ -14,7 +14,7 @@ import { SMS_PERMISSIONS, SMS_SCHEMA } from './schema.js';
 let ready = null;
 export const ensureSms = () => (ready ??= (async () => {
   await withTransaction(async (tx) => { await tx('SELECT pg_advisory_xact_lock(998)'); await tx(SMS_SCHEMA); });
-  // So that the rights can be given to a role under Admin, Permission Manager. SMS works without them for a superadmin.
+  // So that the rights can be given to a role under Users and Roles, Permission Manager. SMS works without them for a superadmin.
   for (const [action, text] of SMS_PERMISSIONS) {
     await query(`INSERT INTO permissions (module, action, description, name) SELECT 'sms', $1::text, $2::text, 'sms.' || $1::text WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE module = 'sms' AND action = $1::text)`, [action, text])
       .catch((e) => console.error('[sms] permission', action, e.message));

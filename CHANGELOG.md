@@ -12,6 +12,17 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.18.0 — 2027-01-02 — Photos and ID copies of employees and shareholders, and a menu in order
+
+- Photo and papers: take a picture with the camera or choose a file, for every employee (Team) and shareholder. National ID front and back, passport, driving permit, certificate of registration, TIN, letters, CV and other papers, with the number and the last valid day.
+- The lists show who has no photo or no valid ID, and the Control Check names them. Nothing is blocked because of it.
+- Papers of employees need the new rights "People papers, view" and "manage"; those of shareholders follow the rights of the share register. Every opening, adding and removing is written in the audit log.
+- Menu: links stand in the group where they belong, under the headings Daily, Business, Company, Technology and Administration. No page and no right changed. The group of the open page opens by itself, also for a single deal or school, and the narrow sidebar opens when a group is pressed. The phone menu and the sidebar now share the same rules.
+- Phone bar: up to four pages that the person may open, and Menu has the same width as the others.
+- Design Templates, Brand Kits and Design Assets had no link and are in the menu now.
+- Fixed: backups wrote stored files, such as signed contracts and shareholder papers, in a form that could not be put back. Make a new backup to have them right.
+- Migration 1009 (Jeton also makes this by itself).
+
 ## 1.17.0 — 2027-01-02 — Security and control: who changed what, ready-made roles, and a control check
 
 - Fixed: somebody with the right to change logins or staff could give themselves, or others, the superadmin role. Only a superadmin can do that now, or change a superadmin's login. Nobody else changes their own role, the rights of a role they hold, or gives a role with more authority than their own.

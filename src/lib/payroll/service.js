@@ -77,7 +77,7 @@ export async function listAdvances() {
     ORDER BY a.status IN ('recovered', 'rejected'), a.created_at DESC LIMIT 300`)).map((r) => numbers(r, ['amount', 'per_month', 'left_over']));
 }
 export async function addAdvance(b) {
-  await ensurePayroll(); if (!(await hasAdvances(query))) no('The table for advances is missing. Run migration 949 under Admin, Database.', 503);
+  await ensurePayroll(); if (!(await hasAdvances(query))) no('The table for advances is missing. Run migration 949 under Control and Security, Database.', 503);
   const amount = Math.round(Number(b.amount)); const month = b.perMonth ? Math.round(Number(b.perMonth)) : null; const reason = String(b.reason ?? '').trim().slice(0, 250);
   if (!isId(b.staff)) no('Choose who it is for'); if (!(amount > 0 && amount <= 1e10)) no('Type the amount'); if (!reason) no('Say what it is for');
   if (month !== null && !(month > 0 && month <= amount)) no('What is taken back each month must be above zero and not more than the advance');

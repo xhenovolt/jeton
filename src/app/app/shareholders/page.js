@@ -8,6 +8,7 @@ import { Ask, field, Head, Loaded, Panel, Pill, Problem, Rows, sendJson, Stat, S
 import { date, link, Tabs, Tick } from '@/components/payroll/parts';
 import { decisionFields, holderAsk, Move, MoveState, NewMove, pct, Print, ugx, undoAsk, who } from '@/components/shareholders/parts';
 import { useToast } from '@/components/ui/Toast';
+import { Face, Missing } from '@/components/people/PersonFiles';
 import { BODIES, count, KINDS, OPEN, today, VALUE_KINDS } from '@/lib/shareholders/rules';
 
 export default function ShareholdersPage() {
@@ -35,6 +36,7 @@ const classAsk = (c) => ({
 });
 
 function People({ d, setAsk, setMaking, on, setOn }) {
+  const known = useLoad('/api/people/overview?of=holder').data?.people;
   const started = d.classes.length > 0 && d.holders.length > 0 && d.moves.length > 0; const steps = [['The kinds of share', d.classes.length > 0, d.may.approve && ['Add', () => setAsk(classAsk())]], ['The shareholders', d.holders.length > 0, d.may.manage && ['Add', () => setAsk(holderAsk(null, d))]], ['Who got how many shares, and when', d.moves.length > 0, d.may.manage && d.classes.length > 0 && d.holders.length > 0 && ['Enter', () => setMaking({ past: d.may.approve && !d.settings.second })]]];
   const capital = d.money.filter((m) => !m.undone_at && m.kind !== 'dividend' && m.kind !== 'tax').reduce((n, m) => n + (m.kind === 'back' ? -m.amount : m.amount), 0);
   return (
@@ -45,7 +47,7 @@ function People({ d, setAsk, setMaking, on, setOn }) {
         <label className="flex items-center gap-2 text-sm text-muted-foreground">On<input type="date" value={on} max={today()} onChange={(e) => e.target.value && setOn(e.target.value)} className={`${field} w-40`} /></label>
         {started && <Print url={`/api/shareholders/print?on=${on}`}>Register</Print>}{d.may.manage && <Button variant="outline" onClick={() => setAsk(holderAsk(null, d))}><Plus className="mr-1.5 h-4 w-4" /> Shareholder</Button>}</>}>
         <Rows rows={d.holders} id={(h) => h.id} empty="No shareholders yet." cols={[
-          { label: 'Name', cell: (h) => <Link href={`/app/shareholders/${h.id}`} className={link}>{h.name}</Link> },
+          { label: 'Name', cell: (h) => <span className="flex flex-wrap items-center gap-2"><Face photo={known?.[h.id]?.photo} name={h.name} className="h-8 w-8 text-xs" /><Link href={`/app/shareholders/${h.id}`} className={link}>{h.name}</Link><Missing of={known?.[h.id]} /></span> },
           { label: 'Shares', right: true, cell: (h) => (h.parts.length ? <div>{h.parts.map((p) => <div key={p.class_id}>{count(p.shares)}{d.classes.length > 1 ? ` ${p.name}` : ''}</div>)}</div> : '0') },
           { label: 'Part of the company', right: true, cell: (h) => <Share value={h.percent} /> },
           { label: 'Votes', right: true, cell: (h) => pct(h.votes) },

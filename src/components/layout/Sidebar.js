@@ -6,36 +6,12 @@
  * Features: collapse/expand, tooltips, active states, dark mode, keyboard nav
  */
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, Fragment } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { JetonIcon } from '@/components/Logo';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Home,
-  Building2,
-  Zap,
-  TrendingUp,
-  Wallet,
-  Handshake,
-  Eye,
-  Users,
-  BookOpen,
-  Settings,
-  ChevronDown,
-  ChevronLeft,
-  LogOut,
-  Plus,
-  Percent,
-  Target,
-  Shield,
-  UserPlus,
-  FileText,
-  X,
-} from 'lucide-react';
-import { menuItems as configMenuItems } from '@/lib/navigation-config';
-import { filterMenuByPermissions } from '@/lib/nav-permissions';
-import { usePermissions } from '@/components/providers/PermissionProvider';
+import { ChevronDown, ChevronLeft, LogOut, Plus, TrendingUp, UserPlus, FileText, X } from 'lucide-react';
+import { startsSection, useNav } from '@/components/layout/use-nav';
 
 /**
  * Tooltip Component
@@ -64,29 +40,11 @@ function Tooltip({ children, label }) {
 }
 
 export default function Sidebar() {
-  const pathname = usePathname();
+  const { items: displayMenuItems, here, group, open: expandedSections, show, toggle } = useNav();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [expandedSections, setExpandedSections] = useState({
-    Growth: false,
-    Investments: false,
-    Finance: true,
-    Systems: false,
-    Operations: false,
-    Admin: false,
-    'DRAIS Control': false,
-  });
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const quickAddRef = useRef(null);
-  const { user: permUser, hasPermission, hasModuleAccess, hasAnyPermission, hierarchyLevel, loading: permLoading } = usePermissions();
-
-  const displayMenuItems = useMemo(
-    () => filterMenuByPermissions(configMenuItems, {
-      user: permUser, permLoading, hierarchyLevel, hasPermission, hasModuleAccess,
-    }),
-    [permUser, permLoading, hasPermission, hasModuleAccess, hierarchyLevel]
-  );
+  const navRef = useRef(null);
 
   // Close quick-add dropdown on outside click or Escape
   useEffect(() => {
@@ -100,14 +58,13 @@ export default function Sidebar() {
     return () => { document.removeEventListener('mousedown', handler); document.removeEventListener('keydown', escHandler); };
   }, [showQuickAdd]);
 
+  // Long menus: bring the link of this page into view.
+  const known = displayMenuItems !== null;
   useEffect(() => {
-    if (permUser) {
-      setUser(permUser);
-      setLoading(false);
-    } else if (!permLoading) {
-      setLoading(false);
-    }
-  }, [permUser, permLoading]);
+    if (!known || !here) return undefined;
+    const timer = setTimeout(() => navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }), 260);
+    return () => clearTimeout(timer);
+  }, [here, known]);
 
   useEffect(() => {
     const saved = localStorage.getItem('sidebar-collapsed');
@@ -123,12 +80,9 @@ export default function Sidebar() {
     });
   };
 
-  const toggleSection = (section) => {
-    setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  const isActive = (href) => pathname === href;
-  const isParentActive = (submenu) => submenu?.some((item) => pathname === item.href);
+  // A narrow sidebar has no room for the links of a group, so it opens first.
+  const toggleSection = (section) => { if (isCollapsed) { toggleCollapse(); show(section); } else toggle(section); };
+  const isActive = (href) => href === here;
 
   const handleLogout = async () => {
     try {
@@ -174,7 +128,7 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
+      <nav ref={navRef} aria-label="Main" className="flex-1 overflow-y-auto py-4 px-2 space-y-1 scrollbar-thin">
         {/* Skeleton state: only shows on a true first visit (no cache).
             Returning users hydrate synchronously from localStorage and
             skip this branch entirely. See PermissionProvider. */}
@@ -195,18 +149,21 @@ export default function Sidebar() {
           </div>
         )}
         <AnimatePresence>
-          {(displayMenuItems || []).map((item) => {
+          {(displayMenuItems || []).map((item, index) => {
             const Icon = item.icon;
             const hasSubmenu = item.submenu && item.submenu.length > 0;
             const isExpanded = expandedSections[item.label];
             const isItemActive = isActive(item.href);
-            const isParentItemActive = isParentActive(item.submenu);
+            const isParentItemActive = hasSubmenu && item.label === group;
+            const heading = startsSection(displayMenuItems, index) && (isCollapsed ? (index > 0 && <div className="mx-3 my-2" style={{ borderTop: '1px solid var(--sidebar-border)' }} />) : <p className={`px-3 pb-1 text-xs font-medium ${index > 0 ? 'pt-4' : ''}`} style={{ color: 'var(--sidebar-muted)' }}>{item.section}</p>);
 
             if (!hasSubmenu) {
               return (
-                <Tooltip key={item.href} label={item.label}>
+                <Fragment key={item.href}>{heading}<Tooltip label={item.label}>
                   <Link
                     href={item.href}
+                    aria-current={isItemActive ? 'page' : undefined}
+                    aria-label={isCollapsed ? item.label : undefined}
                     className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
                       isItemActive
                         ? 'shadow-sm'
@@ -238,19 +195,18 @@ export default function Sidebar() {
                       />
                     )}
                   </Link>
-                </Tooltip>
+                </Tooltip></Fragment>
               );
             } else {
               return (
                 <div key={item.label}>
+                  {heading}
                   <Tooltip label={item.label}>
                     <button
                       onClick={() => toggleSection(item.label)}
-                      className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
-                        isParentItemActive
-                          ? ''
-                          : ''
-                      }`}
+                      aria-expanded={!!isExpanded && !isCollapsed}
+                      aria-label={isCollapsed ? item.label : undefined}
+                      className="relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group"
                       style={isParentItemActive
                         ? { background: 'var(--sidebar-hover)', color: 'var(--sidebar-text)' }
                         : { color: 'var(--sidebar-muted)' }}
@@ -275,8 +231,8 @@ export default function Sidebar() {
                       )}
                       {isParentItemActive && (
                         <div
-                          layoutId={undefined}
-                          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 rounded-r-full bg-purple-500"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-7 rounded-r-full"
+                          style={{ background: 'var(--theme-primary, #3b82f6)' }}
                         />
                       )}
                     </button>
@@ -296,6 +252,7 @@ export default function Sidebar() {
                             <Link
                               key={subitem.href}
                               href={subitem.href}
+                              aria-current={isActive(subitem.href) ? 'page' : undefined}
                               className="relative block px-3 py-2 text-sm rounded-lg transition-all duration-200"
                               style={isActive(subitem.href)
                                 ? { color: 'var(--sidebar-icon-act, var(--theme-primary))', fontWeight: '500', background: 'var(--sidebar-hover)' }
@@ -386,25 +343,6 @@ export default function Sidebar() {
       </div>
 
       <div className="p-2 space-y-1" style={{ borderTop: '1px solid var(--sidebar-border)' }}>
-        <Tooltip label="Settings">
-          <Link
-            href="/app/settings"
-            className="relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200"
-            style={isActive('/app/settings')
-              ? { background: 'var(--sidebar-active)', color: 'var(--sidebar-active-txt)' }
-              : { color: 'var(--sidebar-muted)' }}
-            onMouseEnter={e => { if (!isActive('/app/settings')) { e.currentTarget.style.background = 'var(--sidebar-hover)'; e.currentTarget.style.color = 'var(--sidebar-text)'; }}}
-            onMouseLeave={e => { if (!isActive('/app/settings')) { e.currentTarget.style.background = ''; e.currentTarget.style.color = 'var(--sidebar-muted)'; }}}
-          >
-            <Settings size={20} />
-            {!isCollapsed && (
-              <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-sm font-medium flex-1">
-                Settings
-              </motion.span>
-            )}
-          </Link>
-        </Tooltip>
-
         <Tooltip label="Logout">
           <button
             onClick={handleLogout}

@@ -31,7 +31,7 @@ export const ensureContracts = () => (ready ??= (async () => {
   }
 })().catch((e) => {
   ready = null;
-  if (e.code === '42P01') throw new ContractError('The document tables are missing. Run migrations 970 and 989 under Admin, Database, then open this page again.', 503);
+  if (e.code === '42P01') throw new ContractError('The document tables are missing. Run migrations 970 and 989 under Control and Security, Database, then open this page again.', 503);
   throw e;
 }));
 

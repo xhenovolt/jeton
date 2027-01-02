@@ -2,288 +2,169 @@
  * Navigation Configuration - JETON FOUNDER OS
  *
  * Single Source of Truth for all navigation
- * Core model: Systems → Deals → Payments → Licenses
  *
  * Every route here exists in /src/app/app/
  */
 
 import {
-  Home,
-  Target,
-  Briefcase,
-  DollarSign,
-  Package,
   BarChart3,
-  Settings,
-  Shield,
-  Palette,
-  Type,
-  Monitor,
-  Building2,
-  Users,
-  Activity,
-  Layers,
-  Workflow,
-  PieChart,
-  BookOpen,
-  Wrench,
-  Image,
-  Calculator,
-  ClipboardCheck,
-  GitBranch,
-  Brain,
-  BoxSelect,
-  FileText,
-  Bug,
-  Zap,
-  Crown,
-  Code2,
-  BookMarked,
   Bell,
+  Briefcase,
+  Building2,
+  ClipboardCheck,
+  Crown,
+  DollarSign,
+  FileText,
+  Home,
   MessageCircle,
   MessageSquareText,
-  CreditCard,
-  Tag,
-  Grid3X3,
-  Banknote,
-  TrendingUp,
+  Monitor,
+  Package,
+  Palette,
+  Settings,
+  Shield,
+  Target,
+  Users,
+  Wallet,
+  Workflow,
+  Zap,
 } from 'lucide-react';
 
 /**
- * FOUNDER NAVIGATION
- * Systems → Deals → Payments → Licenses
+ * The menu. Each link stands in the group where somebody would look for it; the sections are only headings.
+ * Two things hold for every link, whatever group it is in: `permission` (null: everybody who is signed in) and `minHierarchy`.
+ * The guard of the pages reads the same list, so a link keeps its permission when it moves.
  */
 export const menuItems = [
-  // === PRIMARY ===
+  { label: 'Dashboard', icon: Home, section: 'Daily', href: '/app/dashboard', description: 'How the company is doing', permission: 'dashboard.view' },
+  { label: 'Command Center', icon: Zap, section: 'Daily', href: '/app/command-center', description: 'What needs a decision today', permission: 'command_center.view', minHierarchy: 3 },
+  { label: 'Messages', icon: MessageCircle, section: 'Daily', href: '/app/communication', description: 'Chats and calls with colleagues', permission: 'communication.view' },
+  { label: 'SMS', icon: MessageSquareText, section: 'Daily', href: '/app/sms', description: 'Text messages to customers and staff', permission: 'sms.view' },
+  { label: 'Notifications', icon: Bell, section: 'Daily', href: '/app/notifications', description: 'What happened that concerns you', permission: null },
   {
-    label: 'Dashboard',
-    href: '/app/dashboard',
-    icon: Home,
-    category: 'primary',
-    permission: 'dashboard.view',
-  },
-  {
-    label: 'Command Center',
-    href: '/app/command-center',
-    icon: Zap,
-    category: 'primary',
-    permission: 'command_center.view',
-    minHierarchy: 3,
-  },
-  {
-    label: 'Activity',
-    href: '/app/activity',
-    icon: Activity,
-    category: 'primary',
-    module: 'activity_logs',
-    permission: 'activity_logs.view',
-  },
-  {
-    label: 'Notifications',
-    href: '/app/notifications',
-    icon: Bell,
-    category: 'primary',
-    // Visible to all authenticated users — no permission required
-  },
-  {
-    label: 'Messages',
-    href: '/app/communication',
-    icon: MessageCircle,
-    category: 'primary',
-    permission: 'communication.view',
-  },
-  {
-    label: 'SMS',
-    href: '/app/sms',
-    icon: MessageSquareText,
-    category: 'primary',
-    permission: 'sms.view',
-  },
-
-  // === SYSTEMS (core IP) ===
-  {
-    label: 'Systems',
-    icon: Monitor,
-    category: 'sections',
-    module: 'systems',
+    label: 'My Pay and Shares', icon: Wallet, section: 'Daily',
     submenu: [
-      { label: 'All Systems', href: '/app/systems', description: 'Software platforms built by Xhenvolt', permission: 'systems.view' },
-      { label: 'Licenses', href: '/app/licenses', description: 'Active license registry', permission: 'licenses.view' },
-      { label: 'Operations Log', href: '/app/operations', description: 'Daily founder workflow log', permission: 'operations.view' },
-      { label: 'Dev Costs', href: '/app/system-costs', description: 'System development cost tracking', permission: 'systems.view' },
-    ],
-  },
-
-  // === SERVICES ===
-  {
-    label: 'Services',
-    href: '/app/services',
-    icon: Layers,
-    category: 'sections',
-    module: 'services',
-    permission: 'services.view',
-  },
-
-  // === SALES PIPELINE ===
-  {
-    label: 'Pipeline',
-    icon: Target,
-    category: 'sections',
-    module: 'pipeline',
-    submenu: [
-      { label: 'Pipeline Board', href: '/app/pipeline', description: 'Visual pipeline intelligence', permission: 'pipeline.view' },
-      { label: 'Prospects', href: '/app/prospects', description: 'Track and qualify leads', permission: 'prospects.view' },
-      { label: 'Intelligence', href: '/app/prospects/intelligence', description: 'Follow-up discipline & dormancy', permission: 'prospects.view' },
-      { label: 'Proposals', href: '/app/proposals', description: 'DRAIS sales proposals', permission: 'prospects.view' },
-      { label: 'Follow-ups', href: '/app/followups', description: 'Scheduled touchpoints', permission: 'prospects.view' },
-      { label: 'Clients', href: '/app/clients', description: 'Converted prospects', permission: 'clients.view' },
-    ],
-  },
-
-  // === DEALS & PAYMENTS ===
-  {
-    label: 'Deals',
-    icon: Briefcase,
-    category: 'sections',
-    module: 'deals',
-    submenu: [
-      { label: 'All Deals', href: '/app/deals', description: 'Active and completed deals', permission: 'deals.view' },
-      { label: 'New Deal', href: '/app/deals/new', description: 'Record a licensing deal', permission: 'deals.create' },
-      { label: 'Obligations', href: '/app/obligations', description: 'Client deliverable tracking', permission: 'obligations.view' },
-      { label: 'Payments', href: '/app/payments', description: 'Payment records', permission: 'payments.view' },
-      { label: 'Invoices', href: '/app/invoices', description: 'Generated invoices & PDFs', permission: 'invoices.view' },
-      { label: 'Allocations', href: '/app/allocations', description: 'Money allocation tracking', permission: 'allocations.view' },
-    ],
-  },
-
-  // === PRODUCTS ===
-  {
-    label: 'Products',
-    href: '/app/products',
-    icon: Package,
-    category: 'sections',
-    module: 'products',
-    permission: 'products.view',
-  },
-
-  // === COMPANY ===
-  {
-    label: 'Company',
-    icon: Building2,
-    category: 'sections',
-    submenu: [
-      { label: 'Staff', href: '/app/staff', description: 'Team members & hierarchy', permission: 'staff.view' },
-      { label: 'Contracts', href: '/app/contracts', description: 'Work contracts & NDAs', permission: 'contracts.view' },
-      { label: 'Payroll', href: '/app/payroll', description: 'Salaries, payslips, PAYE and NSSF', permission: 'payroll.view' },
       { label: 'My Pay', href: '/app/my-pay', description: 'Your own payslips', permission: null },
-      { label: 'Shareholders', href: '/app/shareholders', description: 'Who owns the company, share changes and dividends', permission: 'shareholders.view' },
       { label: 'My Shares', href: '/app/my-shares', description: 'Your own shares and dividends', permission: 'my_shares.view' },
-      { label: 'Payment Approvals', href: '/app/payment-approvals', description: 'Payments waiting for a second person', permission: null },
-      { label: 'Org Hierarchy', href: '/app/org-hierarchy', description: 'Department & role tree', permission: 'staff.view' },
-      { label: 'Control Tower', href: '/app/control-tower', description: 'Authority & structural health', permission: 'staff.view' },
-      { label: 'Items', href: '/app/items', description: 'Unified assets, tools & infrastructure', permission: 'assets.view' },
-      { label: 'Knowledge Base', href: '/app/knowledge', description: 'Company IP & documentation', permission: 'knowledge.view' },
-      { label: 'Liabilities', href: '/app/liabilities', description: 'Obligations and debts', permission: 'finance.view' },
-      { label: 'Offerings', href: '/app/offerings', description: 'Service catalog', permission: 'offerings.view' },
-      { label: 'Media', href: '/app/media', description: 'Files, images & documents', permission: 'media.view' },
     ],
   },
-
-  // === FINANCE ===
   {
-    label: 'Finance',
-    icon: DollarSign,
-    category: 'sections',
-    module: 'finance',
+    label: 'Customers', icon: Target, section: 'Business',
     submenu: [
-      { label: 'Overview', href: '/app/finance', description: 'Financial dashboard', permission: 'finance.view' },
+      { label: 'Pipeline Board', href: '/app/pipeline', description: 'Every prospect by stage', permission: 'pipeline.view' },
+      { label: 'Prospects', href: '/app/prospects', description: 'Track and qualify leads', permission: 'prospects.view' },
+      { label: 'Follow-ups', href: '/app/followups', description: 'Who to contact, and when', permission: 'prospects.view' },
+      { label: 'Prospect Insights', href: '/app/prospects/intelligence', description: 'Who was forgotten or went quiet', permission: 'prospects.view' },
+      { label: 'Proposals', href: '/app/proposals', description: 'Offers sent to prospects', permission: 'prospects.view' },
+      { label: 'Clients', href: '/app/clients', description: 'People and organisations that bought', permission: 'clients.view' },
+    ],
+  },
+  {
+    label: 'Sales', icon: Briefcase, section: 'Business',
+    submenu: [
+      { label: 'Deals', href: '/app/deals', description: 'Active and completed deals', permission: 'deals.view' },
+      { label: 'New Deal', href: '/app/deals/new', description: 'Record a deal', permission: 'deals.create' },
+      { label: 'Invoices', href: '/app/invoices', description: 'Invoices and their PDFs', permission: 'invoices.view' },
+      { label: 'Customer Payments', href: '/app/payments', description: 'Money received from customers', permission: 'payments.view' },
+      { label: 'Subscriptions', href: '/app/subscriptions', description: 'What clients are subscribed to', permission: 'subscriptions.view' },
+      { label: 'Licenses', href: '/app/licenses', description: 'Licences given to clients', permission: 'licenses.view' },
+      { label: 'Client Obligations', href: '/app/obligations', description: 'What was promised to clients', permission: 'obligations.view' },
+    ],
+  },
+  {
+    label: 'Products', icon: Package, section: 'Business',
+    submenu: [
+      { label: 'All Products', href: '/app/products', description: 'What the company sells', permission: 'products.view' },
+      { label: 'Services', href: '/app/services', description: 'Services the company offers', permission: 'services.view' },
+      { label: 'Offerings', href: '/app/offerings', description: 'Catalogue of services', permission: 'offerings.view' },
+      { label: 'Pricing Plans', href: '/app/pricing', description: 'Prices of all systems', permission: 'pricing.view' },
+    ],
+  },
+  {
+    label: 'Finance', icon: DollarSign, section: 'Business',
+    submenu: [
+      { label: 'Overview', href: '/app/finance', description: 'Money in one view', permission: 'finance.view' },
       { label: 'Accounting', href: '/app/finance/books', description: 'Profit, balance sheet and journal', permission: 'finance.view' },
       { label: 'Income by Product', href: '/app/finance/products', description: 'What each product brings in, and DRAIS payments', permission: 'finance.view' },
-      { label: 'Accounts', href: '/app/finance/accounts', description: 'Bank and cash accounts', permission: 'accounts.view' },
-      { label: 'Ledger', href: '/app/finance/ledger', description: 'Transaction history', permission: 'finance.view' },
-      { label: 'Expenses', href: '/app/finance/expenses', description: 'Track spending', permission: 'expenses.view' },
-      { label: 'Transfers', href: '/app/finance/transfers', description: 'Move between accounts', permission: 'finance.view' },
+      { label: 'Accounts', href: '/app/finance/accounts', description: 'Bank, cash and mobile money accounts', permission: 'accounts.view' },
+      { label: 'Ledger', href: '/app/finance/ledger', description: 'Every money record', permission: 'finance.view' },
+      { label: 'Expenses', href: '/app/finance/expenses', description: 'What was spent', permission: 'expenses.view' },
+      { label: 'Transfers', href: '/app/finance/transfers', description: 'Money moved between accounts', permission: 'finance.view' },
       { label: 'Budgets', href: '/app/finance/budgets', description: 'Spending limits', permission: 'budgets.view' },
-      { label: '---', href: '#', description: '', permission: null },
-      { label: 'Banking', href: '/app/finance/banking', description: 'Internal banking system', permission: 'finance.manage' },
-      { label: 'MarzPay', href: '/app/finance/marzpay', description: 'Mobile money accounts & collections', permission: 'finance.manage' },
-      { label: 'Employee Loans', href: '/app/finance/loans', description: 'Peer-to-peer loans', permission: 'finance.manage' },
-      { label: 'Salary Advances', href: '/app/finance/advances', description: 'Advance disbursements', permission: 'finance.manage' },
+      { label: 'Money Allocations', href: '/app/allocations', description: 'What received money is set aside for', permission: 'allocations.view' },
+      { label: 'Liabilities', href: '/app/liabilities', description: 'What the company owes', permission: 'finance.view' },
+      { label: 'Payment Approvals', href: '/app/payment-approvals', description: 'Payments waiting for a second person', permission: null },
+      { label: 'MarzPay', href: '/app/finance/marzpay', description: 'Mobile money accounts and collections', permission: 'finance.manage' },
+      { label: 'Internal Banking', href: '/app/finance/banking', description: 'Accounts kept inside the company', permission: 'finance.manage' },
     ],
   },
-
-  // === DOCS ===
   {
-    label: 'Docs',
-    href: '/app/docs',
-    icon: BookOpen,
-    category: 'sections',
-    module: 'knowledge',
-    permission: 'knowledge.view',
-  },
-
-  // === INTELLIGENCE ===
-  {
-    label: 'Intelligence',
-    icon: Brain,
-    category: 'sections',
-    module: 'intelligence',
+    label: 'Reports', icon: BarChart3, section: 'Business',
     submenu: [
-      { label: 'Dashboard', href: '/app/intelligence', description: 'Role-based intelligence overview', permission: 'intelligence.view' },
-      { label: 'Tech Stacks', href: '/app/tech-intelligence', description: 'Reusable technology stacks', permission: 'systems.view' },
-      // Points at /app/issues, which is the real (previously nav-orphaned)
-      // engineering surface: auto-logged errors plus manual issue reports.
-      // /app/engineering never existed as a page; /app/engineering/page.js is
-      // now a redirect here so older links keep working.
-      { label: 'Engineering', href: '/app/issues', description: 'Errors, bugs & issue tracking', permission: 'bug_tracking.view' },
-      { label: 'Issue Intelligence', href: '/app/issue-intelligence', description: 'Root causes & resolutions', permission: 'issue_intelligence.view' },
-      { label: 'Financial', href: '/app/financial-intelligence', description: 'Capital allocation & revenue', permission: 'finance.view' },
-      { label: 'HRM', href: '/app/hrm', description: 'Employees & departments', permission: 'hrm.view' },
-      { label: 'Documents', href: '/app/documents', description: 'Document center', permission: 'documents.view' },
-      { label: 'Decision Log', href: '/app/decision-log', description: 'Key decisions & rationale', permission: 'decision_logs.view' },
+      { label: 'Company Reports', href: '/app/reports', description: 'Sales, money and renewals', permission: 'reports.view' },
+      { label: 'Business Overview', href: '/app/intelligence', description: 'Main figures for your role', permission: 'intelligence.view' },
+      { label: 'Financial Overview', href: '/app/financial-intelligence', description: 'Revenue and where the money goes', permission: 'finance.view' },
     ],
   },
-
-  // === DESIGNS ===
   {
-    label: 'Designs',
-    icon: Palette,
-    category: 'sections',
-    module: 'designs',
+    label: 'People', icon: Users, section: 'Company',
     submenu: [
-      { label: 'My Designs', href: '/app/designs', description: 'Design gallery & templates', permission: 'designs.view' },
-      { label: 'New Design', href: '/app/designs/editor/new', description: 'Open blank canvas editor', permission: 'designs.create' },
+      { label: 'Team', href: '/app/staff', description: 'Employees, their photos and papers', permission: 'staff.view' },
+      { label: 'HR Overview', href: '/app/hrm', description: 'Employees and departments in figures', permission: 'hrm.view' },
+      { label: 'Departments', href: '/app/admin/departments', description: 'Departments of the company', permission: 'departments.view', minHierarchy: 3 },
+      { label: 'Organisation Chart', href: '/app/org-hierarchy', description: 'Who reports to whom', permission: 'staff.view' },
+      { label: 'Contracts', href: '/app/contracts', description: 'Work contracts and NDAs', permission: 'contracts.view' },
+      { label: 'Payroll', href: '/app/payroll', description: 'Salaries, payslips, PAYE and NSSF', permission: 'payroll.view' },
+      { label: 'Salary Advances', href: '/app/finance/advances', description: 'Salary paid before pay day', permission: 'finance.manage' },
+      { label: 'Employee Loans', href: '/app/finance/loans', description: 'Loans to employees', permission: 'finance.manage' },
     ],
   },
-
-  // === PRICING & SUBSCRIPTIONS ===
+  { label: 'Shareholders', icon: Crown, section: 'Company', href: '/app/shareholders', description: 'Who owns the company, share changes and dividends', permission: 'shareholders.view' },
   {
-    label: 'Pricing',
-    icon: Tag,
-    category: 'sections',
-    module: 'pricing',
+    label: 'Documents', icon: FileText, section: 'Company',
     submenu: [
-      { label: 'Pricing Plans', href: '/app/pricing', description: 'Centralized pricing for all systems', permission: 'pricing.view' },
-      { label: 'Subscriptions', href: '/app/subscriptions', description: 'Client subscription management', permission: 'subscriptions.view' },
+      { label: 'Document Center', href: '/app/documents', description: 'Write, share and approve documents', permission: 'documents.view' },
+      { label: 'Official Documents', href: '/app/admin/documents', description: 'Overview of documents the company issues', permission: 'documents.view' },
+      { label: 'Templates', href: '/app/admin/documents/templates', description: 'Starting texts for official documents', permission: 'documents.manage' },
+      { label: 'Issued Documents', href: '/app/admin/documents/generated', description: 'Every official document that was made', permission: 'documents.view' },
+      { label: 'Verify a Document', href: '/app/admin/documents/verify', description: 'Check that a document is real', permission: 'documents.view' },
+      { label: 'Document Settings', href: '/app/admin/documents/settings', description: 'Branding, signatures and stamps', permission: 'documents.manage' },
     ],
   },
-
-  // === REPORTS ===
   {
-    label: 'Reports',
-    href: '/app/reports',
-    icon: BarChart3,
-    category: 'sections',
-    module: 'reports',
-    permission: 'reports.view',
+    label: 'Designs and Media', icon: Palette, section: 'Company',
+    submenu: [
+      { label: 'My Designs', href: '/app/designs', description: 'Your designs', permission: 'designs.view' },
+      { label: 'New Design', href: '/app/designs/editor/new', description: 'Start with an empty page', permission: 'designs.create' },
+      { label: 'Design Templates', href: '/app/designs/templates', description: 'Designs to start from', permission: 'designs.view' },
+      { label: 'Brand Kits', href: '/app/designs/brandkits', description: 'Colours, fonts and logos', permission: 'designs.view' },
+      { label: 'Design Assets', href: '/app/designs/assets', description: 'Pictures used in designs', permission: 'designs.view' },
+      { label: 'Media Library', href: '/app/media', description: 'Files, images and videos', permission: 'media.view' },
+    ],
   },
-
-  // === DRAIS CONTROL ===
   {
-    label: 'DRAIS Control',
-    icon: Workflow,
-    category: 'sections',
-    module: 'drais',
+    label: 'Company Records', icon: Building2, section: 'Company',
+    submenu: [
+      { label: 'Items and Assets', href: '/app/items', description: 'What the company owns and uses', permission: 'assets.view' },
+      { label: 'Operations Log', href: '/app/operations', description: 'Daily work, written down', permission: 'operations.view' },
+      { label: 'Decision Log', href: '/app/decision-log', description: 'Important decisions and why', permission: 'decision_logs.view' },
+      { label: 'Knowledge Base', href: '/app/knowledge', description: 'How things are done here', permission: 'knowledge.view' },
+      { label: 'Jeton Guide', href: '/app/docs', description: 'How to use Jeton', permission: 'knowledge.view' },
+    ],
+  },
+  {
+    label: 'Systems', icon: Monitor, section: 'Technology',
+    submenu: [
+      { label: 'All Systems', href: '/app/systems', description: 'Software built by the company', permission: 'systems.view' },
+      { label: 'Development Costs', href: '/app/system-costs', description: 'What each system cost to build', permission: 'systems.view' },
+      { label: 'Tech Stacks', href: '/app/tech-intelligence', description: 'Technology the systems are built with', permission: 'systems.view' },
+      { label: 'System Issues', href: '/app/issues', description: 'Errors and faults', permission: 'bug_tracking.view' },
+      { label: 'Causes and Fixes', href: '/app/issue-intelligence', description: 'Why faults happened and what solved them', permission: 'issue_intelligence.view' },
+      { label: 'Integrations', href: '/app/dashboard/integrations', description: 'Connections to other systems', permission: 'integrations.view' },
+    ],
+  },
+  {
+    label: 'DRAIS', icon: Workflow, section: 'Technology',
     submenu: [
       { label: 'Overview', href: '/app/dashboard/drais/control', description: 'What DRAIS looks like now', permission: 'drais.view' },
       { label: 'Schools', href: '/app/dashboard/drais/control/schools', description: 'Every school and what it uses', permission: 'drais.view' },
@@ -292,85 +173,60 @@ export const menuItems = [
       { label: 'Money', href: '/app/dashboard/drais/control/money', description: 'Payments, balance and withdrawals', permission: 'drais.view' },
       { label: 'Bills', href: '/app/dashboard/drais/control/bills', description: 'Electricity, water, TV, airtime and data', permission: 'drais.view' },
       { label: 'Pay', href: '/app/dashboard/drais/control/pay', description: 'Your pay, and paying staff', permission: 'drais.view' },
-      { label: 'Messages', href: '/app/dashboard/drais/control/messages', description: 'SMS given and used', permission: 'drais.view' },
+      { label: 'School SMS', href: '/app/dashboard/drais/control/messages', description: 'SMS given and used', permission: 'drais.view' },
       { label: 'Monitoring', href: '/app/dashboard/drais/control/monitoring', description: 'Problems and incidents', permission: 'drais.view' },
-      { label: 'Activity', href: '/app/dashboard/drais/control/activity', description: 'Who did what, locked accounts', permission: 'drais.view' },
+      { label: 'DRAIS Activity', href: '/app/dashboard/drais/control/activity', description: 'Who did what, locked accounts', permission: 'drais.view' },
       { label: 'Connection', href: '/app/dashboard/drais/connection', description: 'Connect DRAIS and link your account', permission: 'drais.view' },
-      { label: 'Integrations', href: '/app/dashboard/integrations', description: 'External system connections', permission: 'integrations.view' },
+      { label: 'Connection Health', href: '/app/admin/drais/health', description: 'How well DRAIS answers', permission: 'audit.view', minHierarchy: 3 },
     ],
   },
-
-  // === ADMIN ===
   {
-    label: 'Admin',
-    icon: Shield,
-    category: 'sections',
-    module: 'roles',
-    minHierarchy: 3,
+    label: 'Users and Roles', icon: Shield, section: 'Administration',
     submenu: [
-      { label: 'Users', href: '/app/admin/users', description: 'User accounts & roles', permission: 'users.view' },
-      { label: 'Roles', href: '/app/admin/roles', description: 'Manage roles & permissions', permission: 'roles.manage' },
-      { label: 'Permission Manager', href: '/app/admin/role-permissions', description: 'Toggle role permissions by module', permission: 'roles.manage' },
-      { label: 'Access Simulator', href: '/app/admin/access-simulator', description: 'Preview what a role can access', permission: 'roles.manage' },
-      { label: 'Authority Inspector', href: '/app/admin/authority-inspector', description: 'Verify authority levels and hierarchy enforcement', permission: 'roles.manage' },
-      { label: 'Departments', href: '/app/admin/departments', description: 'Department management', permission: 'departments.view' },
-      { label: 'Approvals', href: '/app/admin/approvals', description: 'Pending approval requests', permission: 'approvals.manage' },
-      { label: 'Approval Pipeline', href: '/app/approval-pipeline', description: 'Visual approval workflow', permission: 'approvals.manage' },
-      { label: 'Backups', href: '/app/admin/backups', description: 'System backups & restore', permission: 'backups.view' },
-      // No role has this permission, so only a superadmin sees it. The server checks for superadmin as well.
-      { label: 'Database', href: '/app/admin/database', description: 'Run migrations and SQL', permission: 'database.superadmin' },
-      { label: 'Audit Logs', href: '/app/admin/audit-logs', description: 'Who changed what, and when', permission: 'audit.view' },
-      { label: 'Control Check', href: '/app/admin/control-check', description: 'Who can do too much, and what is not protected', permission: 'audit.view' },
-      { label: 'Identity Debug', href: '/app/admin/debug', description: 'User–Staff–Role integrity checker', permission: 'users.view', minHierarchy: 1 },
-      { label: 'DRAIS Health',    href: '/app/admin/drais/health', description: 'DRAIS Platform v1 shadow-consumer observability', permission: 'audit.view' },
+      { label: 'Users', href: '/app/admin/users', description: 'Logins and their roles', permission: 'users.view', minHierarchy: 3 },
+      { label: 'Roles', href: '/app/admin/roles', description: 'Roles and what they may do', permission: 'roles.manage', minHierarchy: 3 },
+      { label: 'Permission Manager', href: '/app/admin/role-permissions', description: 'Switch the rights of a role on and off', permission: 'roles.manage', minHierarchy: 3 },
+      { label: 'Access Simulator', href: '/app/admin/access-simulator', description: 'See what a role can open', permission: 'roles.manage', minHierarchy: 3 },
+      { label: 'Authority Inspector', href: '/app/admin/authority-inspector', description: 'Who stands above whom', permission: 'roles.manage', minHierarchy: 3 },
+      { label: 'Login Checker', href: '/app/admin/debug', description: 'Logins that do not match a staff record', permission: 'users.view', minHierarchy: 1 },
     ],
   },
-
-  // === ORGANIZATION DOCUMENTS ===
-  // Promoted from a nested admin sub-item to its own top-level section
-  // because the sidebar only renders one level of submenu. The previous
-  // nested submenu was invisible. Children point at the real admin pages
-  // (not the thin component wrappers under /app/documents/*).
   {
-    label: 'Organization Documents',
-    icon: FileText,
-    category: 'sections',
-    module: 'documents',
-    permission: 'documents.view',
+    label: 'Control and Security', icon: ClipboardCheck, section: 'Administration',
     submenu: [
-      { label: 'Overview',            href: '/app/admin/documents',           description: 'Document module dashboard',         permission: 'documents.view' },
-      { label: 'Templates',           href: '/app/admin/documents/templates', description: 'Manage document templates',        permission: 'documents.manage' },
-      { label: 'Generated Documents', href: '/app/admin/documents/generated', description: 'View and manage generated documents', permission: 'documents.view' },
-      { label: 'Verification Portal', href: '/app/admin/documents/verify',    description: 'Look up a document verification ID',  permission: 'documents.view' },
-      { label: 'Settings',            href: '/app/admin/documents/settings',  description: 'Branding, signatures, stamps',     permission: 'documents.manage' },
+      { label: 'Control Check', href: '/app/admin/control-check', description: 'Who can do too much, and what is not protected', permission: 'audit.view', minHierarchy: 3 },
+      { label: 'Audit Logs', href: '/app/admin/audit-logs', description: 'Who changed what, and when', permission: 'audit.view', minHierarchy: 3 },
+      { label: 'Activity', href: '/app/activity', description: 'What people did in Jeton', permission: 'activity_logs.view' },
+      { label: 'Control Tower', href: '/app/control-tower', description: 'Gaps in roles and departments', permission: 'staff.view' },
+      { label: 'Approval Requests', href: '/app/admin/approvals', description: 'Requests waiting for a decision', permission: 'approvals.manage', minHierarchy: 3 },
+      { label: 'Approval Pipeline', href: '/app/approval-pipeline', description: 'Every request by stage', permission: 'approvals.manage', minHierarchy: 3 },
+      { label: 'Backups', href: '/app/admin/backups', description: 'Copies of the data', permission: 'backups.view', minHierarchy: 3 },
+      { label: 'Database', href: '/app/admin/database', description: 'Run migrations and SQL', permission: 'database.superadmin', minHierarchy: 3 },
     ],
   },
-
-  // === SETTINGS ===
   {
-    label: 'Settings',
-    icon: Settings,
-    category: 'sections',
-    // Settings visible to all authenticated users
+    label: 'Settings', icon: Settings, section: 'Administration',
     submenu: [
-      { label: 'General', href: '/app/settings', description: 'Account & preferences' },
-      { label: 'Appearance', href: '/app/settings/appearance', icon: Palette, description: 'Colours, styles, background' },
-      { label: 'Login Page', href: '/app/settings/login', icon: Palette, description: 'Login design and holiday greetings', permission: 'settings.manage' },
-      { label: 'Typography', href: '/app/settings/typography', icon: Type, description: 'Font family, size & weight' },
-      { label: 'Active Sessions', href: '/app/settings/sessions', icon: Shield, description: 'Manage logged-in devices' },
-      { label: 'Invoice Themes',  href: '/app/settings/invoice-themes', description: 'Colors, fonts, layout for invoices', permission: 'invoices.manage_themes' },
+      { label: 'All Settings', href: '/app/settings', description: 'Everything you can set', permission: null },
+      { label: 'Appearance', href: '/app/settings/appearance', description: 'Colours, styles and background', permission: null },
+      { label: 'Typography', href: '/app/settings/typography', description: 'Font, size and weight', permission: null },
+      { label: 'Login Page', href: '/app/settings/login', description: 'Login design and holiday greetings', permission: 'settings.manage' },
+      { label: 'Invoice Themes', href: '/app/settings/invoice-themes', description: 'Colours and layout of invoices', permission: 'invoices.manage_themes' },
+      { label: 'Active Sessions', href: '/app/settings/sessions', description: 'Devices that are signed in', permission: null },
     ],
   },
 ];
 
-/**
- * Quick access links for mobile bottom navigation
- */
+/** The first four of these that somebody may open stand at the bottom of a phone, beside Menu. */
 export const quickAccessLinks = [
   { id: 'dashboard', label: 'Dashboard', icon: Home, href: '/app/dashboard', permission: 'dashboard.view' },
-  { id: 'systems', label: 'Systems', icon: Monitor, href: '/app/systems', permission: 'systems.view' },
   { id: 'deals', label: 'Deals', icon: Briefcase, href: '/app/deals', permission: 'deals.view' },
   { id: 'finance', label: 'Finance', icon: DollarSign, href: '/app/finance', permission: 'finance.view' },
+  { id: 'systems', label: 'Systems', icon: Monitor, href: '/app/systems', permission: 'systems.view' },
+  { id: 'team', label: 'Team', icon: Users, href: '/app/staff', permission: 'staff.view' },
+  { id: 'messages', label: 'Messages', icon: MessageCircle, href: '/app/communication', permission: 'communication.view' },
+  { id: 'my-pay', label: 'My Pay', icon: Wallet, href: '/app/my-pay', permission: null },
+  { id: 'notifications', label: 'Alerts', icon: Bell, href: '/app/notifications', permission: null },
 ];
 
 /**
@@ -422,6 +278,11 @@ export function findMenuItemByHref(href, items = menuItems) {
  */
 export function isRouteActive(currentPath, menuPath) {
   return currentPath === menuPath;
+}
+
+/** The link that belongs to a page: the page itself, or else the nearest one above it, so that one deal lights up Deals. */
+export function activeHref(path, items = menuItems) {
+  return getAllHrefs(items).filter((h) => path === h || path?.startsWith(`${h}/`)).sort((a, b) => b.length - a.length)[0] ?? null;
 }
 
 /**

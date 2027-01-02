@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Plus, Users, Trash2, X, ChevronRight, Building2, Pencil, Search, Shield, Circle, UserPlus, UserCheck, Lock, Eye, EyeOff, Key, UserMinus, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Plus, Users, Trash2, X, ChevronRight, Building2, Pencil, Search, Shield, Circle, UserPlus, UserCheck, Lock, Eye, EyeOff, IdCard, Key, UserMinus, RotateCcw, AlertTriangle } from 'lucide-react';
 import { fetchWithAuth, requestOk, requestError } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
+import Modal from '@/components/ui/Modal';
+import PersonFiles, { Face, Missing } from '@/components/people/PersonFiles';
+import { missing } from '@/lib/people/rules';
 import { confirmDelete } from '@/lib/confirm';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 
@@ -178,6 +181,10 @@ export default function StaffPage() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
+  const [known, setKnown] = useState({}); const [filesOf, setFilesOf] = useState(null); const [onlyMissing, setOnlyMissing] = useState(false);
+  const fetchKnown = () => fetch('/api/people/overview?of=staff').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) setKnown(j.people); }).catch(() => {});
+  const lacks = (s) => s.is_active !== false && String(s.status).toLowerCase() !== 'terminated' && !!known[s.id] && missing(known[s.id]).length > 0;
+  useEffect(() => { fetchKnown(); }, []);
   const presenceInterval = useRef(null);
   // Account creation modal
   const [createAccountFor, setCreateAccountFor] = useState(null);
@@ -323,6 +330,7 @@ export default function StaffPage() {
         setEditId(null);
         resetForm();
         fetchStaff();
+        if (!editId && staffId) { fetchKnown(); setFilesOf({ id: staffId, name: result.data?.name }); }
       } else {
         toast.error(result.error || 'Failed to save');
       }
@@ -443,6 +451,7 @@ export default function StaffPage() {
       const deptMatch = (s.dept_name || s.department || '').toLowerCase().includes(q);
       if (!nameMatch && !emailMatch && !roleMatch && !deptMatch) return false;
     }
+    if (onlyMissing && !lacks(s)) return false;
     return true;
   });
 
@@ -716,6 +725,7 @@ export default function StaffPage() {
           </div>
           <div className="flex gap-2 flex-wrap">
             <button onClick={() => setDeptFilter('')} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${!deptFilter ? 'bg-blue-600 text-white' : 'bg-muted text-muted-foreground'}`}>All</button>
+            {staff.some(lacks) && <button onClick={() => setOnlyMissing(!onlyMissing)} aria-pressed={onlyMissing} className={`px-3 py-1.5 rounded-lg text-xs font-medium ${onlyMissing ? 'bg-blue-600 text-white' : 'bg-muted text-muted-foreground'}`}>No photo or ID ({staff.filter(lacks).length})</button>}
             {departments.map(d => {
               const count = staff.filter(s => s.department === d.name || s.dept_name === d.name).length;
               if (count === 0) return null;
@@ -746,9 +756,7 @@ export default function StaffPage() {
               <div key={s.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 hover:bg-muted/50 transition gap-2">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
                   <div className="relative shrink-0">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm dark:bg-blue-900/30 dark:text-blue-300">
-                      {s.name?.charAt(0)}
-                    </div>
+                    <Face photo={known[s.id]?.photo} name={s.name} />
                     <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-card ${PRESENCE_DOT[presence]}`}
                       title={PRESENCE_LABEL[presence]} />
                   </div>
@@ -759,6 +767,7 @@ export default function StaffPage() {
                       {s.account_status && s.account_status !== 'active' && (
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${ACCOUNT_STATUS_STYLES[s.account_status]}`}>{s.account_status}</span>
                       )}
+                      {lacks(s) && <Missing of={known[s.id]} />}
                       {/* Linked account indicator */}
                       {linked ? (
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded text-[10px] font-medium dark:bg-emerald-900/30 dark:text-emerald-300" title="Has linked user account">
@@ -788,7 +797,7 @@ export default function StaffPage() {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {s.salary && <span className="text-sm font-medium text-foreground whitespace-nowrap">{s.salary_currency || 'UGX'} {Math.round(parseFloat(s.salary)).toLocaleString()}/mo</span>}
                   {/* Create Account button — only shown when no linked account and viewer has authority */}
                   {!linked && canCreateAccounts && (
@@ -800,6 +809,7 @@ export default function StaffPage() {
                       <Key className="w-3.5 h-3.5" />Create Account
                     </button>
                   )}
+                  <button onClick={() => setFilesOf(s)} className="p-1.5 rounded hover:bg-muted" title="Photo and papers" aria-label={`Photo and papers of ${s.name}`}><IdCard className="w-4 h-4 text-muted-foreground" /></button>
                   <button onClick={() => startEdit(s)} className="p-1.5 rounded hover:bg-muted" title="Edit"><Pencil className="w-4 h-4 text-muted-foreground" /></button>
                   {/* Terminate is the primary offboarding action: it ends access
                       but keeps employment and payroll history. Hard delete stays
@@ -824,6 +834,8 @@ export default function StaffPage() {
           })}
         </div>
       )}
+
+      {filesOf && <Modal isOpen onClose={() => setFilesOf(null)} title={`Photo and papers${filesOf.name ? ` of ${filesOf.name}` : ''}`} size="md"><PersonFiles staff={filesOf.id} onChange={fetchKnown} /></Modal>}
 
       {/* Create Account Modal */}
       {createAccountFor && (

@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Home, Zap, TrendingUp, Menu } from 'lucide-react';
-import { quickAccessLinks } from '@/lib/navigation-config';
+import { Menu } from 'lucide-react';
+import { activeHref, quickAccessLinks } from '@/lib/navigation-config';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 
 /**
@@ -20,28 +20,16 @@ import { usePermissions } from '@/components/providers/PermissionProvider';
  */
 export function MobileBottomNav({ onDrawerOpen }) {
   const pathname = usePathname();
-  const [activeTab, setActiveTab] = useState('dashboard');
   const { user, hasPermission } = usePermissions();
 
   // Filter quick access links by permission
   const visibleLinks = useMemo(() => {
     if (!user) return [];
-    if (user.is_superadmin) return quickAccessLinks;
-    return quickAccessLinks.filter((link) =>
-      !link.permission || hasPermission(link.permission)
-    );
+    return quickAccessLinks.filter((link) => user.is_superadmin || !link.permission || hasPermission(link.permission)).slice(0, 4);
   }, [user, hasPermission]);
 
-  // Update active tab based on current route
-  useEffect(() => {
-    visibleLinks.forEach((link) => {
-      if (pathname === link.href) {
-        setActiveTab(link.id);
-      }
-    });
-  }, [pathname, visibleLinks]);
-
-  const isActive = (href) => pathname === href;
+  const here = activeHref(pathname);
+  const isActive = (href) => href === here;
 
   return (
     <motion.nav
@@ -54,7 +42,7 @@ export function MobileBottomNav({ onDrawerOpen }) {
     >
       <div className="flex items-center w-full h-full">
         {/* Quick Links */}
-        <div className="flex items-center flex-1 h-full">
+        <div className="flex h-full items-center" style={{ flex: visibleLinks.length }}>
           {visibleLinks.map((link) => {
             const Icon = link.icon;
             const active = isActive(link.href);
@@ -63,7 +51,6 @@ export function MobileBottomNav({ onDrawerOpen }) {
               <Link
                 key={link.id}
                 href={link.href}
-                onClick={() => setActiveTab(link.id)}
                 className={`flex-1 flex flex-col items-center justify-center h-full py-2 px-1 transition-colors relative group ${
                   active
                     ? 'text-blue-600 dark:text-blue-400'

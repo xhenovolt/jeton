@@ -45,7 +45,7 @@ export async function DELETE(request, { params }) {
     if (perm instanceof NextResponse) return perm;
     const { auth } = perm;
     const { id } = await params;
-    if (await isPayrollExpense(id)) return NextResponse.json({ success: false, error: 'This was paid by Payroll. Undo it under Company, Payroll.' }, { status: 409 });
+    if (await isPayrollExpense(id)) return NextResponse.json({ success: false, error: 'This was paid by Payroll. Undo it under People, Payroll.' }, { status: 409 });
     // Void the expense instead of deleting; create a reverse ledger entry
     const expense = await query(`SELECT * FROM expenses WHERE id = $1`, [id]);
     if (!expense.rows[0]) return NextResponse.json({ success: false, error: 'Expense not found' }, { status: 404 });

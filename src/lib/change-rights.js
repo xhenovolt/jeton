@@ -42,7 +42,7 @@ export const RIGHTS = {
 };
 
 /**
- * The rights above that an older database may not know yet. They are added to the list under Admin, Permission Manager
+ * The rights above that an older database may not know yet. They are added to the list under Users and Roles, Permission Manager
  * when it is opened (and by migration 1004), so that they can be given to a role. Nobody receives them by this.
  */
 export const GRANTABLE = [

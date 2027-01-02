@@ -113,6 +113,7 @@ export async function renderBackupSql({ backup_type = 'full', tables: filter } =
           if (v === null || v === undefined) return 'NULL';
           if (typeof v === 'number') return v;
           if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+          if (Buffer.isBuffer(v)) return `'\\x${v.toString('hex')}'`; // a stored file, such as a signed contract
           if (v instanceof Date) return `'${v.toISOString()}'`;
           if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'`;
           return `'${String(v).replace(/'/g, "''")}'`;
