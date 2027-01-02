@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/permissions.js';
 import * as books from '@/lib/books/service.js';
+import * as bank from '@/lib/books/bank.js';
 
 const answer = (data, status = 200) => NextResponse.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const failed = (e) => {
@@ -22,6 +23,10 @@ const READ = {
   },
   opening: async () => { const s = await books.settings(); return { settings: s, balances: await books.openingNow() }; },
   report: async (q, s) => books.report(s, q),
+  months: async (q, s) => books.byMonth(s, q),
+  history: async (q, s) => books.history(q, s),
+  bank: async () => bank.bankList(),
+  'bank-check': async (q) => bank.bankOne(q),
   products: async (q, s) => books.productIncome(s, q),
   entries: async (q) => books.entries(q),
   check: async (q, s, done) => books.toCheck(s, done),
@@ -30,6 +35,7 @@ const READ = {
 const CHANGE = {
   open: books.openBooks, close: books.closeMonth, account: books.saveAccount, category: books.saveCategory,
   entry: books.writeEntry, move: books.moveEntry, undo: books.undoEntry, spread: books.spreadEntry,
+  'bank-start': bank.bankStart, 'bank-tick': bank.bankTick, 'bank-finish': bank.bankFinish, 'bank-reopen': bank.bankReopen, 'bank-drop': bank.bankDrop,
 };
 
 export async function GET(request, { params }) {

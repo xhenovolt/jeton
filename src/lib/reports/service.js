@@ -1,8 +1,8 @@
 /** The company reports, made from Accounting, the subscriptions and the approved pay runs. Only which product a cost is for is saved here. */
 import { query, withTransaction } from '@/lib/db.js';
-import { BooksError, accounts, productIncome, settings, sync } from '@/lib/books/service.js';
+import { BooksError, accounts, byMonth, productIncome, report, settings, sync } from '@/lib/books/service.js';
 import { isDay, today, yearStart } from '@/lib/books/rules.js';
-import { cashOf, productOf, profitOf } from './rules.js';
+import { agesOf, cashOf, dealLeft, productOf, profitOf } from './rules.js';
 
 /** Same text as migrations/1002_cost_products.sql (a test compares them). */
 export const COST_PRODUCTS_SCHEMA = `
@@ -52,8 +52,7 @@ async function costsOf(from, to) {
 const choices = async () => new Map((await optional('SELECT what, product::text FROM cost_products')).map((r) => [r.what, r.product]));
 
 export const PER_PAGE = 50;
-export async function profit({ from, to, show = 'shared', page = 1 }) {
-  const at = await ready({ from, to });
+async function sides(at) {
   const [income, costs, chosen, kinds] = await Promise.all([productIncome(at.s, at), costsOf(at.from, at.to), choices(), accounts()]);
   // Everything a cost can be for: products with income, systems, services, and DRAIS even where it is not in the list of systems.
   const names = new Map(income.products.filter((p) => p.name !== null).map((p) => [p.id ?? p.name, p.name]));
@@ -62,6 +61,10 @@ export async function profit({ from, to, show = 'shared', page = 1 }) {
   const list = costs.map((c) => ({ ...c, ...productOf(c, chosen, drais, names) }));
   const incomes = income.products.map((p) => ({ id: p.name === null ? null : p.id ?? p.name, name: p.name, amount: p.amount }));
   for (const id of new Set(list.map((c) => c.product))) if (id && !incomes.some((p) => p.id === id)) incomes.push({ id, name: names.get(id), amount: 0 });
+  return { incomes, list, names, chosen, kinds };
+}
+export async function profit({ from, to, show = 'shared', page = 1 }) {
+  const at = await ready({ from, to }); const { incomes, list, names, chosen, kinds } = await sides(at);
   const shown = show === 'all' ? list : list.filter((c) => c.product === (show === 'shared' ? null : show));
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE)); const n = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1));
   return {
@@ -85,6 +88,50 @@ export async function chooseProduct({ what, product }, userId) {
     else await tx(`INSERT INTO cost_products (what, product, set_by) VALUES ($1, $2, $3) ON CONFLICT (what) DO UPDATE SET product = EXCLUDED.product, set_by = EXCLUDED.set_by, set_at = NOW()`, [what, id, userId]);
     await tx(`INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details) VALUES ($1, 'COST_PRODUCT_CHOSEN', 'books', $2, $3)`, [userId, what.match(new RegExp(UUID))?.[0] ?? null, JSON.stringify({ what, from: before ? before.product ?? 'shared' : null, to: product })]);
   });
+}
+
+/* ---- the company at a glance ---- */
+
+/** Everything from Accounting: the same sums as the income statement, the balance sheet and the profit by product. */
+export async function position(range) {
+  const at = await ready(range);
+  const [r, months, parts, money, chart] = await Promise.all([
+    report(at.s, at), byMonth(at.s, at), sides(at),
+    query(`SELECT a.id, a.name, SUM(l.debit - l.credit)::float AS amount FROM gl_lines l JOIN gl_accounts a ON a.id = l.account_id AND a.money_account_id IS NOT NULL JOIN gl_entries e ON e.id = l.entry_id
+      WHERE e.entry_date <= $1 GROUP BY a.id HAVING SUM(l.debit - l.credit) <> 0 ORDER BY 3 DESC`, [at.to]), accounts(),
+  ]);
+  const p = profitOf(parts.incomes, parts.list); const roles = new Map(chart.map((a) => [a.id, a.role])); const sum = (list) => list.reduce((n, x) => n + Math.round(x.amount * 100), 0) / 100;
+  return {
+    from: at.from, to: at.to, noRate: at.noRate, income: r.income.totalIncome, costs: r.income.totalExpense, profit: r.income.profit, shared: p.shared, own: (Math.round(p.costs * 100) - Math.round(p.shared * 100)) / 100,
+    money: money.rows, held: sum(money.rows), owned: r.balance.totalAssets, owes: r.balance.totalLiabilities, owners: r.balance.totalEquity,
+    customers: sum(r.balance.assets.filter((a) => roles.get(a.id) === 'receivable')), debts: r.balance.liabilities, staff: sum(r.balance.liabilities.filter((a) => ['pay_owed', 'nssf'].includes(roles.get(a.id)))),
+    kept: sum(r.balance.equity.filter((e) => !e.id)), months: months.months,
+  };
+}
+
+/* ---- money owed ---- */
+
+const RATES = `SELECT DISTINCT ON (from_currency) from_currency AS currency, rate::float FROM exchange_rates WHERE to_currency = 'UGX' AND effective_date::date <= $1 ORDER BY from_currency, effective_date DESC, created_at DESC`;
+/** What customers and the company owe today. scope: { clause, params } for the deals (d) somebody may see; null when they may see none. */
+export async function owed(_, scope) {
+  const day = today(); const started = !!(await sync());
+  const [deals, rates, lines, typed] = await Promise.all([
+    !scope ? [] : query(
+      `SELECT d.id, COALESCE(c.company_name, d.client_name, 'No name') AS who, d.title AS what, COALESCE(d.due_date, d.end_date)::text AS due, d.status, d.total_amount::float AS total, d.currency,
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('amount', p.amount, 'currency', p.currency, 'ugx', COALESCE(p.amount_ugx, p.amount))) FROM payments p WHERE p.deal_id = d.id AND p.status = 'completed'), '[]') AS paid
+         FROM deals d LEFT JOIN clients c ON c.id = d.client_id WHERE d.status IN ('accepted', 'in_progress', 'completed', 'disputed')${scope.clause}`, scope.params).then((r) => r.rows),
+    optional(RATES, [day]),
+    // Each amount with what corrected it, on the day it arose.
+    !started ? [] : query(`${TREE} SELECT a.id, a.name, a.type, a.role, r.entry_date::text AS date, SUM(g.credit - g.debit)::float AS amount
+        FROM gl_lines g JOIN gl_accounts a ON a.id = g.account_id AND (a.type = 'liability' OR a.role = 'receivable') JOIN gl_entries e ON e.id = g.entry_id AND e.entry_date <= $1 JOIN tree t ON t.id = e.id JOIN gl_entries r ON r.id = t.root
+       GROUP BY a.id, r.id HAVING SUM(g.credit - g.debit) <> 0 ORDER BY a.code, r.entry_date, r.number`, [day]).then((r) => r.rows),
+    optional('SELECT id, name, amount::float, currency FROM liabilities ORDER BY created_at DESC'),
+  ]);
+  const rate = new Map(rates.map((r) => [r.currency, r.rate])); const open = []; const noRate = [];
+  for (const { paid, total, currency, ...d } of deals) { const left = dealLeft({ total, currency: currency || 'UGX', paid, rate: rate.get(currency) }); if (left === null) noRate.push({ ...d, currency }); else if (left > 0) open.push({ ...d, left }); }
+  const by = new Map(); for (const l of lines) { if (!by.has(l.id)) by.set(l.id, { id: l.id, name: l.name, role: l.role, rows: [] }); by.get(l.id).rows.push({ date: l.date, amount: l.role === 'receivable' ? -l.amount : l.amount }); }
+  const all = [...by.values()].map(({ rows, ...a }) => ({ ...a, ...agesOf(rows, day) })).filter((a) => a.total);
+  return { day, started, deals: open, noRate, sees: !!scope, written: all.find((a) => a.role === 'receivable') ?? null, debts: all.filter((a) => !['receivable', 'advance', 'unexplained'].includes(a.role)), ahead: all.find((a) => a.role === 'advance')?.total ?? 0, unexplained: all.find((a) => a.role === 'unexplained')?.total ?? 0, typed };
 }
 
 /* ---- cash flow ---- */
@@ -116,10 +163,22 @@ export async function recurring() {
       `SELECT s.id, c.company_name AS client, LOWER(s.system) AS system, p.name AS plan, y.price::float, y.currency, y.duration_days AS days, s.end_date::text AS ends
          FROM subscriptions s JOIN clients c ON c.id = s.client_id JOIN pricing_plans p ON p.id = s.plan_id JOIN pricing_cycles y ON y.id = s.pricing_cycle_id
         WHERE s.status = 'active' AND s.start_date <= $1 AND s.end_date >= $1`, [day]),
-    optional(`SELECT DISTINCT ON (from_currency) from_currency AS currency, rate::float FROM exchange_rates WHERE to_currency = 'UGX' AND effective_date::date <= $1 ORDER BY from_currency, effective_date DESC, created_at DESC`, [day]),
+    optional(RATES, [day]),
     optional('SELECT name FROM systems'),
   ]);
   return { day, own, rates: Object.fromEntries(rates.map((r) => [r.currency, r.rate])), names: Object.fromEntries(names.map((n) => [n.name.toLowerCase(), n.name])) };
+}
+
+/** Every subscription kept in Jeton with the times it was paid or renewed for. DRAIS sends the same for its schools. */
+export async function renewals() {
+  const [rows, names] = await Promise.all([
+    optional(
+      `SELECT s.id, c.company_name AS who, LOWER(s.system) AS product, s.start_date::text AS starts, s.end_date::text AS ends, s.status, (s.cancelled_at AT TIME ZONE 'Africa/Kampala')::date::text AS stopped,
+          (SELECT jsonb_agg(jsonb_build_array(h.period_start, h.period_end) ORDER BY h.period_start) FROM subscription_billing_history h WHERE h.subscription_id = s.id AND h.amount > 0 AND h.event_type IN ('payment', 'renewal', 'upgrade', 'downgrade')) AS periods
+         FROM subscriptions s JOIN clients c ON c.id = s.client_id WHERE s.status <> 'trial'`),
+    optional('SELECT name FROM systems'),
+  ]);
+  return { day: today(), own: rows.map(({ starts, periods, ...s }) => ({ ...s, stopped: s.status === 'cancelled' ? s.stopped : null, periods: periods ?? [[starts, s.ends]] })), names: Object.fromEntries(names.map((n) => [n.name.toLowerCase(), n.name])) };
 }
 
 /* ---- payroll ---- */

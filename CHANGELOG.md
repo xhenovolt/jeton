@@ -12,6 +12,16 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.16.0 — 2027-01-02 — The other company reports: company position, money owed, customers kept and lost, and a bank check
+
+- Reports, Company position: income, costs, profit, money in all accounts, what the company owns and owes and the owners' share, with the months next to each other. Every number is the one in Accounting.
+- Reports, Money owed: what is left to pay on accepted deals and DRAIS invoices, by how late it is, and what the company owes, by how old it is.
+- Reports, Customers kept and lost: new, renewed and lost customers in each of the last 12 months, and which renewals are due. A customer counts as lost 30 days after the paid time ended. DRAIS schools need DRAIS 2.54.31.
+- Accounting, Reports has three more: income and expenses by month, every line of one account with its balance, and how the owners' share changed.
+- Accounting, Bank check: tick what is on the statement of a bank, mobile money or cash account until it agrees. A check with a difference can be finished with the reason written down; the difference stays visible in the next one. No money record is changed.
+- Every new report can be downloaded. Seeing them needs the rights for reports and finance; a bank check is changed by those who manage finance.
+- Migration 1006 (Jeton also makes the tables by itself).
+
 ## 1.15.0 — 2027-01-01 — Shareholders: who owns the company, share changes and dividends
 
 - Company, Shareholders holds the share register: the kinds of share, how many may be issued, who holds how many, and how it stood on any earlier day. Who owns what is always worked out from the completed share changes and is stored nowhere else.

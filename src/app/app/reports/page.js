@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Briefcase, PieChart, ArrowLeftRight, Repeat, Wallet } from 'lucide-react';
+import { BarChart3, TrendingUp, TrendingDown, DollarSign, Users, Briefcase, PieChart, ArrowLeftRight, Repeat, Wallet, Building2, HandCoins, UserCheck } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { formatCurrency } from '@/lib/format-currency';
 import { usePermissions } from '@/components/providers/PermissionProvider';
@@ -16,7 +16,7 @@ function StatCard({ label, value, icon: Icon, color = 'blue' }) {
   );
 }
 
-const COMPANY_ICONS = { profit: PieChart, cash: ArrowLeftRight, recurring: Repeat, payroll: Wallet };
+const COMPANY_ICONS = { position: Building2, owed: HandCoins, renewals: UserCheck, profit: PieChart, cash: ArrowLeftRight, recurring: Repeat, payroll: Wallet };
 
 export default function ReportsPage() {
   const { user, hasPermission } = usePermissions();

@@ -7,13 +7,15 @@ import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 import { useToast } from '@/components/ui/Toast';
+import Bank from '@/components/books/Bank';
+import { History, Months } from '@/components/books/Statements';
 import { Ask, Head, Loaded, Pages, Panel, Pill, Rows, day, field, num, sendJson, useLoad } from '@/components/drais-control/kit';
 
 const send = (path, body) => sendJson(`/api/books/${path}`, body);
 const KINDS = { asset: 'Owned', liability: 'Owed', equity: "Owners' share", income: 'Income', expense: 'Expense' };
 const TYPES = Object.entries({ asset: 'Something the company owns', liability: 'Something the company owes', equity: "The owners' share", income: 'Income', expense: 'Expense' });
 const MONTHS = Array.from({ length: 12 }, (_, i) => [String(i + 1), new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' })]);
-const TABS = [['reports', 'Reports'], ['entries', 'Journal'], ['check', 'To check'], ['accounts', 'Accounts'], ['settings', 'Settings']];
+const TABS = [['reports', 'Reports'], ['entries', 'Journal'], ['check', 'To check'], ['bank', 'Bank check'], ['accounts', 'Accounts'], ['settings', 'Settings']];
 
 function saveCsv(name, rows) {
   // A leading = + - @ would be run as a formula by a spreadsheet, unless it is a number.
@@ -35,31 +37,38 @@ const Part = ({ title, rows, total, label, open }) => (
   </div>
 );
 
-function Reports({ open }) {
-  const [which, setWhich] = useState('income'); const [range, setRange] = useState({ from: '', to: '' });
-  const load = useLoad(`/api/books/report?from=${range.from}&to=${range.to}`);
-  const r = load.data;
+function Reports({ open, chart }) {
+  const [which, setWhich] = useState('income'); const [range, setRange] = useState({ from: '', to: '' }); const [account, setAccount] = useState(null); const other = ['months', 'history'].includes(which);
+  const load = useLoad(other ? null : `/api/books/report?from=${range.from}&to=${range.to}`);
+  const r = load.data; const ownersSum = (k) => r.owners.reduce((n, x) => n + Math.round(x[k] * 100), 0) / 100; const between = ['income', 'owners'].includes(which);
   const download = () => {
     const rows = which === 'income'
       ? [['Income statement', `${r.from} to ${r.to}`], ...r.income.income.map((x) => [x.name, x.amount]), ['Total income', r.income.totalIncome], ...r.income.expense.map((x) => [x.name, x.amount]), ['Total expenses', r.income.totalExpense], ['Profit', r.income.profit]]
       : which === 'balance'
         ? [['Balance sheet', r.to], ...r.balance.assets.map((x) => [x.name, x.amount]), ['Total owned', r.balance.totalAssets], ...r.balance.liabilities.map((x) => [x.name, x.amount]), ['Total owed', r.balance.totalLiabilities], ...r.balance.equity.map((x) => [x.name, x.amount]), ["Total owners' share", r.balance.totalEquity]]
+        : which === 'owners'
+          ? [["Owners' share", `${r.from} to ${r.to}`], ['', 'At the start', 'Change', 'At the end'], ...r.owners.map((x) => [x.name, x.start, x.change, x.end]), ['Total', ownersSum('start'), ownersSum('change'), ownersSum('end')]]
         : [['Trial balance', r.to, ''], ['Account', 'Debit', 'Credit'], ...r.trial.rows.map((x) => [`${x.code} ${x.name}`, x.debit, x.credit]), ['Total', r.trial.debit, r.trial.credit]];
     saveCsv(`${which}-${r.to}.csv`, rows);
   };
+  const picker = (
+        <label className="w-full text-sm text-muted-foreground sm:w-72">Report
+          <select value={which} onChange={(e) => setWhich(e.target.value)} className={`${field} mt-1`}>
+            <option value="income">Income statement</option><option value="balance">Balance sheet</option><option value="trial">Trial balance</option>
+            <option value="months">Income and expenses by month</option><option value="history">One account, every line</option><option value="owners">Owners&apos; share</option>
+          </select></label>);
+  if (which === 'months') return <Months {...{ picker, range, setRange }} />;
+  if (which === 'history') return <History {...{ picker, range, setRange, chart, account }} onAccount={setAccount} />;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="w-full text-sm text-muted-foreground sm:w-56">Report
-          <select value={which} onChange={(e) => setWhich(e.target.value)} className={`${field} mt-1`}>
-            <option value="income">Income statement</option><option value="balance">Balance sheet</option><option value="trial">Trial balance</option>
-          </select></label>
-        {which === 'income' && <label className="flex-1 text-sm text-muted-foreground sm:flex-none">From<input type="date" value={range.from || r?.from || ''} onChange={(e) => setRange({ ...range, from: e.target.value })} className={`${field} mt-1`} /></label>}
-        <label className="flex-1 text-sm text-muted-foreground sm:flex-none">{which === 'income' ? 'To' : 'On'}<input type="date" value={range.to || r?.to || ''} onChange={(e) => setRange({ ...range, to: e.target.value })} className={`${field} mt-1`} /></label>
+        {picker}
+        {between && <label className="flex-1 text-sm text-muted-foreground sm:flex-none">From<input type="date" value={range.from || r?.from || ''} onChange={(e) => setRange({ ...range, from: e.target.value })} className={`${field} mt-1`} /></label>}
+        <label className="flex-1 text-sm text-muted-foreground sm:flex-none">{between ? 'To' : 'On'}<input type="date" value={range.to || r?.to || ''} onChange={(e) => setRange({ ...range, to: e.target.value })} className={`${field} mt-1`} /></label>
         <Button variant="outline" onClick={download} disabled={!r}><Download className="mr-2 h-4 w-4" />Download</Button>
       </div>
       <Loaded load={load}>{() => (
-        <Panel title={{ income: 'Income statement', balance: 'Balance sheet', trial: 'Trial balance' }[which]} note={`${which === 'income' ? `${day(r.from)} to ${day(r.to)}` : day(r.to)}. Amounts in UGX.`} flush={which === 'trial'}>
+        <Panel title={{ income: 'Income statement', balance: 'Balance sheet', trial: 'Trial balance', owners: "Owners' share" }[which]} note={`${between ? `${day(r.from)} to ${day(r.to)}` : day(r.to)}. Amounts in UGX.`} flush={['trial', 'owners'].includes(which)}>
           {which === 'income' && <div className="max-w-2xl space-y-6">
             <Part title="Income" rows={r.income.income} total={r.income.totalIncome} label="Total income" open={open} />
             <Part title="Expenses" rows={r.income.expense} total={r.income.totalExpense} label="Total expenses" open={open} />
@@ -69,6 +78,8 @@ function Reports({ open }) {
             <div className="space-y-6"><Part title="What it owes" rows={r.balance.liabilities} total={r.balance.totalLiabilities} label="Total owed" open={open} />
               <Part title="What belongs to the owners" rows={r.balance.equity} total={r.balance.totalEquity} label="Total owners' share" open={open} />
               <Line strong label="Owed and owners' share together" value={r.balance.totalLiabilities + r.balance.totalEquity} /></div></div>}
+          {which === 'owners' && <Rows id={(x) => x.name} empty="Nothing in Accounting yet." rows={r.owners.length ? [...r.owners, { name: 'Total', start: ownersSum('start'), change: ownersSum('change'), end: ownersSum('end') }] : []} cols={[
+            { label: 'What', cell: (x) => <span className={x.name === 'Total' ? 'font-semibold' : ''}>{x.name}</span> }, { label: 'At the start', right: true, cell: (x) => num(x.start) }, { label: 'Change', right: true, cell: (x) => num(x.change) }, { label: 'At the end', right: true, cell: (x) => num(x.end) }]} />}
           {which === 'trial' && <Rows id={(x) => x.code} empty="Nothing in Accounting yet." rows={r.trial.rows.length ? [...r.trial.rows, { code: '', name: 'Total', debit: r.trial.debit, credit: r.trial.credit }] : []} cols={[
             { label: 'Account', cell: (x) => <span className={x.code ? '' : 'font-semibold'}>{x.code} {x.name}</span> },
             { label: 'Debit', right: true, cell: (x) => (x.debit ? num(x.debit) : '–') }, { label: 'Credit', right: true, cell: (x) => (x.credit ? num(x.credit) : '–') }]} />}
@@ -237,9 +248,10 @@ function Open({ settings, reload }) {
       <Head title="Accounting" note={`Double-entry accounting since ${day(settings.start_date)}, made from what is recorded under Finance.`}>{mayChange && <Button onClick={() => setWriting(true)} disabled={!chart.length}><Plus className="mr-2 h-4 w-4" />Write an entry</Button>}</Head>
       <div role="tablist" aria-label="Accounting" className="flex gap-1 overflow-x-auto border-b border-border">{TABS.map(([id, label]) => (
         <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium ${tab === id ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{label}{id === 'check' && count > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">{count}</span>}</button>))}</div>
-      {tab === 'reports' && <Reports key={turn} open={show} />}
+      {tab === 'reports' && <Reports key={turn} open={show} chart={chart} />}
       {tab === 'entries' && <Journal {...{ account, setAccount, chart, mayChange, setAsk, turn, move }} />}
       {tab === 'check' && <Check load={check} mayChange={mayChange} move={move} />}
+      {tab === 'bank' && <Bank {...{ mayChange, setAsk, turn }} />}
       {tab === 'accounts' && <Accounts load={accounts} mayChange={mayChange} setAsk={setAsk} open={show} />}
       {tab === 'settings' && <Settings {...{ settings, mayChange, superAdmin, setAsk, turn }} onSaved={changed} />}
       <Ask ask={ask && { send, ...ask }} onClose={() => setAsk(null)} onDone={changed} />

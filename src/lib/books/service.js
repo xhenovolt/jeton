@@ -8,6 +8,7 @@ import { query, withTransaction } from '@/lib/db.js';
 import { BOOKS_SCHEMA } from './schema.js';
 import { payrollEntries } from '@/lib/payroll/rules.js';
 import { dividendEntries } from '@/lib/shareholders/rules.js';
+import { monthTable } from '@/lib/reports/rules.js';
 import { CHART, addDays, cents, dueShares, entriesFor, isDay, monthEnd, pair, problemWith, rateOn, roleOfCategory, smsEntries, tidy, today, yearStart } from './rules.js';
 
 /** Something the person can put right; the message is shown to them. */
@@ -498,12 +499,47 @@ export async function report(s, { from, to }) {
   const kept = (cents(profit('total')) - cents(profit('this_year'))) / 100; const now = profit('this_year');
   if (kept) equity.push({ name: 'Profit kept from earlier years', amount: kept });
   if (now) equity.push({ name: 'Profit this financial year', amount: now });
+  // How the owners' share changed in these days. The ends add up to the balance sheet.
+  const earned = profit('period'); const earlier = (cents(profit('total')) - cents(earned)) / 100;
+  const owners = [...rows.filter((r) => r.type === 'equity').map((r) => ({ id: r.id, name: r.name, start: (cents(r.period) - cents(r.total)) / 100, change: -cents(r.period) / 100, end: -cents(r.total) / 100 })), { name: 'Profit', start: earlier, change: earned, end: profit('total') }]
+    .filter((r) => r.start || r.change || r.end);
   const trial = rows.filter((r) => cents(r.total)).map((r) => ({ id: r.id, code: r.code, name: r.name, debit: r.total > 0 ? r.total : 0, credit: r.total < 0 ? -r.total : 0 }));
   return {
     from: since, to: until,
     income: { income, expense, totalIncome: sum(income), totalExpense: sum(expense), profit: (cents(sum(income)) - cents(sum(expense))) / 100 },
     balance: { assets, liabilities, equity, totalAssets: sum(assets), totalLiabilities: sum(liabilities), totalEquity: sum(equity) },
+    owners,
     trial: { rows: trial, debit: trial.reduce((n, r) => n + cents(r.debit), 0) / 100, credit: trial.reduce((n, r) => n + cents(r.credit), 0) / 100 },
+  };
+}
+
+/** Income and costs of every month, for each account. The totals are those of the income statement. */
+export async function byMonth(s, { from, to }) {
+  const until = isDay(to) ? to : today(); const year = yearStart(until, s.year_start_month); const since = isDay(from) ? from : year < s.start_date ? s.start_date : year;
+  need(since <= until, 'The first day must come before the last day.');
+  const { rows } = await query(
+    `SELECT to_char(e.entry_date, 'YYYY-MM') AS month, a.id, a.code, a.name, a.type, SUM(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE l.debit - l.credit END)::float AS amount
+       FROM gl_lines l JOIN gl_accounts a ON a.id = l.account_id AND a.type IN ('income', 'expense') JOIN gl_entries e ON e.id = l.entry_id
+      WHERE e.entry_date BETWEEN $1 AND $2 GROUP BY 1, a.id ORDER BY a.code`, [since, until]);
+  return { from: since, to: until, ...monthTable(rows, since, until) };
+}
+
+/** Every line of one account with the balance after it. The balance is positive on the side where the account normally is. */
+export async function history({ account, from, to, page = 1, all }, s) {
+  need(UUID.test(account ?? ''), 'Choose an account.'); const a = (await query('SELECT id, code, name, type FROM gl_accounts WHERE id = $1', [account])).rows[0]; need(a, 'Choose an account.');
+  const until = isDay(to) ? to : today(); const year = yearStart(until, s.year_start_month); const since = isDay(from) ? from : year < s.start_date ? s.start_date : year; need(since <= until, 'The first day must come before the last day.');
+  const sign = ['asset', 'expense'].includes(a.type) ? 1 : -1; const size = all ? 20000 : 100; const n = all ? 1 : Math.max(1, Math.floor(Number(page)) || 1);
+  const [before, sums, list] = await Promise.all([
+    query('SELECT COALESCE(SUM(l.debit - l.credit), 0)::float AS n FROM gl_lines l JOIN gl_entries e ON e.id = l.entry_id WHERE l.account_id = $1 AND e.entry_date < $2', [a.id, since]),
+    query('SELECT COUNT(*)::int AS count, COALESCE(SUM(l.debit), 0)::float AS debit, COALESCE(SUM(l.credit), 0)::float AS credit FROM gl_lines l JOIN gl_entries e ON e.id = l.entry_id WHERE l.account_id = $1 AND e.entry_date BETWEEN $2 AND $3', [a.id, since, until]),
+    query(
+      `SELECT l.id::text, e.number::int, e.entry_date::text AS date, e.description, e.kind, l.debit::float, l.credit::float, SUM(l.debit - l.credit) OVER (ORDER BY e.entry_date, e.number, l.id)::float AS run
+         FROM gl_lines l JOIN gl_entries e ON e.id = l.entry_id WHERE l.account_id = $1 AND e.entry_date BETWEEN $2 AND $3 ORDER BY e.entry_date, e.number, l.id LIMIT ${size} OFFSET ${(n - 1) * size}`, [a.id, since, until]),
+  ]);
+  const start = cents(before.rows[0].n); const { count, debit, credit } = sums.rows[0];
+  return {
+    account: a, from: since, to: until, start: (sign * start) / 100, debit, credit, end: (sign * (start + cents(debit) - cents(credit))) / 100,
+    rows: list.rows.map(({ run, ...r }) => ({ ...r, balance: (sign * (start + cents(run))) / 100 })), total: count, page: n, pages: Math.max(1, Math.ceil(count / size)),
   };
 }
 

@@ -1,5 +1,5 @@
 'use client';
-/** Company reports on the Reports page: profit for each product, cash flow, recurring income and the cost of payroll. */
+/** Company reports on the Reports page: profit for each product, cash flow, recurring income and the cost of payroll. The others are in Overview.js. */
 import { useState } from 'react';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
@@ -10,22 +10,8 @@ import { Loaded, Pages, Panel, Pick, Pill, Rows, Stat, Stats, day, field, num, s
 import { link, saveCsv } from '@/components/payroll/parts';
 import { divide, recurringOf } from '@/lib/reports/rules';
 import Columns, { shortMonth } from './Columns';
-
-const at = (path, q) => `/api/reports/company/${path}?${new URLSearchParams(Object.entries(q).filter(([, v]) => v))}`;
-const Amount = ({ n, strong }) => <span className={`tabular-nums ${strong ? 'font-semibold' : ''} ${n < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{num(n)}</span>;
-const NotStarted = () => <Panel><p className="text-sm text-foreground">This report comes from Accounting, which has not started yet. <Link href="/app/finance/books" className={link}>Start accounting</Link></p></Panel>;
-const NoRate = ({ n }) => n > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">{num(n)} money {n === 1 ? 'record is' : 'records are'} left out because there is no exchange rate for {n === 1 ? 'it' : 'them'}. <Link href="/app/finance/books" className={link}>See which, under To check</Link></p>;
-
-/** The days or months of a report, and the download. */
-function Range({ type = 'date', range, onRange, shown, onSave, children }) {
-  return (
-    <div className="flex flex-wrap items-end gap-3">
-      {[['from', 'From'], ['to', 'To']].map(([k, l]) => <label key={k} className="min-w-0 flex-1 text-sm text-muted-foreground sm:flex-none">{l}<input type={type} value={range[k] || shown?.[k] || ''} onChange={(e) => onRange({ ...range, [k]: e.target.value })} className={`${field} mt-1`} /></label>)}
-      {children}
-      <Button variant="outline" className="w-full sm:w-auto" onClick={onSave} disabled={!shown}><Download className="mr-2 h-4 w-4" />Download</Button>
-    </div>
-  );
-}
+import { Owed, Position, Renewals } from './Overview';
+import { Amount, MonthTable, NoRate, NotStarted, Range, at } from './parts';
 
 /* ---- profit for each product ---- */
 
@@ -92,11 +78,7 @@ function Cash({ range, onRange }) {
         {!d.groups.length ? <Panel><p className="text-sm text-muted-foreground">No money came in or went out in these days.</p></Panel> : <>
           <Panel title="Money in and out each month" note="UGX. Moving money between our own accounts is left out."><Columns label="Money in and out each month" rows={d.months} series={[{ key: 'in', name: 'In' }, { key: 'out', name: 'Out' }]} /></Panel>
           <Panel flush title="Where it came from and went" note="UGX. Money that went out has a minus.">
-            <div className="overflow-x-auto"><table className="w-full text-sm">
-              <thead><tr className="border-y border-border bg-muted text-muted-foreground"><th scope="col" className="sticky left-0 bg-muted px-5 py-2.5 text-left font-medium"><span className="sr-only">What</span></th>{d.months.map((m) => <th key={m.month} scope="col" className="whitespace-nowrap px-3 py-2.5 text-right font-medium">{shortMonth(m.month)}</th>)}<th scope="col" className="px-5 py-2.5 text-right font-medium">Total</th></tr></thead>
-              <tbody>{body.map((r, i) => (r.head ? <tr key={i}><th scope="colgroup" colSpan={d.months.length + 2} className="px-5 pb-1 pt-4 text-left font-medium text-muted-foreground"><span className="sticky left-5">{r.name}</span></th></tr>
-                : <tr key={i} className={`border-b border-border last:border-0 ${r.strong ? 'font-semibold' : ''}`}><th scope="row" className={`sticky left-0 min-w-36 max-w-44 bg-card px-5 py-2.5 text-left text-foreground ${r.strong ? '' : 'font-normal'}`}>{r.name}</th>{r.months.map((n, k) => <td key={k} className="whitespace-nowrap px-3 py-2.5 text-right text-foreground">{n ? <Amount n={n} /> : <span className="text-muted-foreground">0</span>}</td>)}<td className="whitespace-nowrap px-5 py-2.5 text-right text-foreground"><Amount n={r.total} /></td></tr>))}</tbody>
-            </table></div>
+            <MonthTable months={d.months} rows={body} />
           </Panel></>}
       </>)}</Loaded>
     </div>
@@ -148,7 +130,7 @@ function PayrollCost({ range, onRange }) {
   );
 }
 
-export const COMPANY = [['profit', 'Profit by product', 'finance.view', Profit], ['cash', 'Cash flow', 'finance.view', Cash], ['recurring', 'Recurring income', 'finance.view', Recurring], ['payroll', 'Payroll cost', 'payroll.view', PayrollCost]];
+export const COMPANY = [['position', 'Company position', 'finance.view', Position], ['owed', 'Money owed', 'finance.view', Owed], ['profit', 'Profit by product', 'finance.view', Profit], ['cash', 'Cash flow', 'finance.view', Cash], ['recurring', 'Recurring income', 'finance.view', Recurring], ['renewals', 'Customers kept and lost', 'finance.view', Renewals], ['payroll', 'Payroll cost', 'payroll.view', PayrollCost]];
 /** Kept here, so the days stay the same when changing between profit and cash flow. */
 export default function Company({ which }) {
   const [days, setDays] = useState({ from: '', to: '' }); const [months, setMonths] = useState({ from: '', to: '' }); const Report = COMPANY.find(([k]) => k === which)[3];

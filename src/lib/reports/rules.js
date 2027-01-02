@@ -1,5 +1,5 @@
 /** The sums behind the company reports. No database here, so they can be tested alone. */
-import { cents } from '../books/rules.js';
+import { addDays, cents, monthEnd } from '../books/rules.js';
 
 const plus = (a, b) => (cents(a) + cents(b)) / 100;
 
@@ -95,4 +95,97 @@ export function recurringOf(own, schools, rates) {
   const products = new Map(); for (const r of rows) { const p = products.get(r.product) ?? { product: r.product, count: 0, month: 0 }; p.count += 1; p.month += r.month; products.set(r.product, p); }
   const month = rows.reduce((n, r) => n + r.month, 0);
   return { rows, ...out, month, year: month * 12, products: [...products.values()].sort((a, b) => b.month - a.month) };
+}
+
+/* ---- month by month ---- */
+
+/** rows: [{ month, id, name, type, amount }] of income and expense accounts. One line for each account, with a number for every month. */
+export function monthTable(rows, from, to) {
+  const months = monthsBetween(from, to); const at = new Map(months.map((m, i) => [m, i])); const lines = new Map(); const sums = months.map((month) => ({ month, income: 0, costs: 0, profit: 0 }));
+  for (const r of rows) {
+    if (!lines.has(r.id)) lines.set(r.id, { id: r.id, name: r.name, type: r.type, months: months.map(() => 0), total: 0 });
+    const l = lines.get(r.id); const i = at.get(r.month); const s = sums[i]; const side = r.type === 'income' ? 'income' : 'costs';
+    l.months[i] = plus(l.months[i], r.amount); l.total = plus(l.total, r.amount); s[side] = plus(s[side], r.amount); s.profit = plus(s.income, -s.costs);
+  }
+  const pick = (type) => [...lines.values()].filter((l) => l.type === type && l.months.some((n) => cents(n)));
+  return { months: sums, income: pick('income'), costs: pick('expense') };
+}
+
+/* ---- money owed ---- */
+
+const daysFrom = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+/**
+ * How old an amount owed is. rows: [{ date, amount }] by date, above zero when more is owed. What is paid settles the oldest first.
+ * Anything paid too much waits for the next amount.
+ */
+export function agesOf(rows, day) {
+  const open = []; let ahead = 0;
+  for (const r of rows) {
+    let n = cents(r.amount);
+    if (n > 0) { const used = Math.min(n, ahead); ahead -= used; n -= used; if (n) open.push({ date: r.date, n }); continue; }
+    n = -n; while (n && open.length) { const used = Math.min(n, open[0].n); open[0].n -= used; n -= used; if (!open[0].n) open.shift(); } ahead += n;
+  }
+  const older = (days) => open.filter((o) => daysFrom(o.date, day) > days).reduce((n, o) => n + o.n, 0) / 100;
+  return { total: (open.reduce((n, o) => n + o.n, 0) - ahead) / 100, over30: older(30), over90: older(90), oldest: open[0]?.date ?? null };
+}
+
+export const LATE = [['none', 'No day agreed'], ['later', 'Not due yet'], ['d30', '1 to 30 days late'], ['d60', '31 to 60 days late'], ['d90', '61 to 90 days late'], ['more', 'More than 90 days late']];
+export const lateOf = (due, day) => { if (!due) return 'none'; const n = daysFrom(due, day); return n <= 0 ? 'later' : n <= 30 ? 'd30' : n <= 60 ? 'd60' : n <= 90 ? 'd90' : 'more'; };
+/** What is left of a deal, in UGX, at today's rate. A payment in another currency counts at its own rate. Null without a rate. */
+export function dealLeft({ total, currency, paid, rate }) {
+  if (currency === 'UGX') return plus(total, -paid.reduce((n, p) => plus(n, p.currency === 'UGX' ? p.amount : p.ugx), 0));
+  if (!rate) return null;
+  const own = paid.reduce((n, p) => n + (p.currency === currency ? Number(p.amount) : Number(p.ugx) / rate), 0); return Math.round((Number(total) - own) * rate);
+}
+/** What customers owe: open deals of Jeton and, when there is a DRAIS list, the open invoices of schools. */
+export function owedOf(deals, schools, day) {
+  const rows = [...deals.map((d) => ({ ...d, id: `deal:${d.id}`, deal: d.id })), ...(schools ?? []).flatMap((s) => (s.owes ?? []).map((o) => ({ id: `drais:${o.id}`, who: s.name, what: 'DRAIS invoice', due: o.due, left: o.amount })))]
+    .map((r) => ({ ...r, late: lateOf(r.due, day) })).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || b.left - a.left);
+  const groups = LATE.map(([id, name]) => { const own = rows.filter((r) => r.late === id); return { id, name, count: own.length, total: own.reduce((n, r) => plus(n, r.left), 0) }; }).filter((g) => g.count);
+  return { rows, groups, total: rows.reduce((n, r) => plus(n, r.left), 0), late: rows.filter((r) => !['none', 'later'].includes(r.late)).reduce((n, r) => plus(n, r.left), 0) };
+}
+
+/* ---- customers kept and lost ---- */
+
+/**
+ * A DRAIS school as a customer. The end date in DRAIS decides until when it is one: staff there can give more time, or stop a school,
+ * without an invoice.
+ */
+export function schoolCustomer(s) {
+  const periods = (s.periods ?? []).map((p) => [...p]); const last = periods.reduce((a, p) => (!a || p[1] > a[1] ? p : a), null); let stopped = null;
+  if (last && s.endDate) {
+    if (['active', 'grace'].includes(s.state) && !s.trial && s.endDate > last[1]) last[1] = s.endDate;
+    if (s.state === 'expired' && s.endDate < last[1]) stopped = addDays(s.endDate, 1);
+  }
+  return { id: `drais:${s.id}`, who: s.name, product: 'drais', periods, paid: s.paid, stopped };
+}
+
+/** A customer counts as lost when this many days passed after the paid time without a renewal. */
+export const WAIT = 30;
+/**
+ * customers: [{ id, who, product, periods: [[from, to]], stopped }]. stopped: the day the customer cancelled.
+ * Periods that follow each other within WAIT days are one stretch. In every month: at the start + new + back - lost = at the end.
+ */
+export function keptOf(customers, { day, months = 12 }) {
+  const list = monthsBetween(addDays(`${day.slice(0, 7)}-01`, -31 * (months - 1)), day).slice(-months);
+  const table = list.map((month) => ({ month, start: 0, fresh: 0, back: 0, renewed: 0, lost: 0, end: 0 })); const at = new Map(table.map((m) => [m.month, m]));
+  const gone = []; let waiting = 0; let never = 0;
+  for (const c of customers) {
+    const stretches = [];
+    for (const [from, to] of [...c.periods].sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))) {
+      if (from > day && !stretches.length) continue;
+      const s = stretches.at(-1);
+      if (s && from <= addDays(s.to, WAIT + 1)) { if (to > s.to) { s.to = to; const m = at.get((from > day ? day : from).slice(0, 7)); if (m) m.renewed += 1; } } else if (from <= day) stretches.push({ from, to });
+    }
+    if (!stretches.length) { never += 1; continue; }
+    stretches.forEach((s, i) => {
+      // The first day without the customer. Null: still a customer, or still within the days we wait.
+      const stop = c.stopped && i === stretches.length - 1 && c.stopped >= s.from ? c.stopped : null; const out = stop && stop <= day ? stop : addDays(s.to, WAIT) < day ? addDays(s.to, 1) : null;
+      const m = at.get(s.from.slice(0, 7)); if (m) m[i ? 'back' : 'fresh'] += 1;
+      const l = out && at.get(out.slice(0, 7)); if (l) l.lost += 1;
+      for (const x of table) { const first = `${x.month}-01`; const last = monthEnd(first) < day ? monthEnd(first) : day; if (s.from < first && (!out || out >= first)) x.start += 1; if (s.from <= last && (!out || out > last)) x.end += 1; }
+      if (i === stretches.length - 1) { if (out) gone.push({ id: c.id, who: c.who, product: c.product, since: out, paid: c.paid ?? null }); else if (s.to < day) waiting += 1; }
+    });
+  }
+  return { months: table, gone: gone.sort((a, b) => b.since.localeCompare(a.since)), waiting, never };
 }

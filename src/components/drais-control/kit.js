@@ -74,7 +74,7 @@ export const Pill = ({ value, label, tone }) => <span className={`inline-block s
 export const Stat = ({ label, value, note }) => (
   <div className="rounded-xl border border-border bg-card p-4">
     <p className="text-sm text-muted-foreground">{label}</p>
-    <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums">{value}</p>
+    <p className="mt-1 text-2xl font-semibold text-foreground tabular-nums [overflow-wrap:anywhere]">{value}</p>
     {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
   </div>
 );
