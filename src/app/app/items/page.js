@@ -184,8 +184,10 @@ export default function ItemsPage() {
 
   const deleteItem = async (id) => {
     if (!await confirmDelete('item')) return;
-    await fetchWithAuth(`/api/items?id=${id}`, { method: 'DELETE' });
-    toast.success('Item deleted');
+    const r = await fetchWithAuth(`/api/items?id=${id}`, { method: 'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.success === false) { addToast(d.error || 'The item was not deleted', 'error'); return; }
+    addToast('Item deleted', 'success');
     fetchItems();
   };
 

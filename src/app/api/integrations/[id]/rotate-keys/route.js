@@ -87,6 +87,13 @@ export async function POST(request, { params }) {
     // Determine new values based on mode
     let new_key_for_db, new_secret_for_db;
 
+    if (mode === 'auto' && connection.system_type === 'drais') {
+      // DRAIS makes its own keys and cannot be told new ones: made-up keys here would only cut the connection.
+      return NextResponse.json(
+        { success: false, error: 'DRAIS makes its own keys. Create new ones in DRAIS, then choose manual here and type them in.' },
+        { status: 400 }
+      );
+    }
     if (mode === 'auto') {
       // Auto-generate new keys
       new_key_for_db = 'sk_' + crypto.randomBytes(32).toString('hex');
@@ -161,59 +168,6 @@ export async function POST(request, { params }) {
       console.warn('[Integrations] Failed to log key rotation:', logErr);
     }
 
-    // Phase 5: Sync with DRAIS (if system type is drais)
-    let drais_sync_status = 'skipped';
-    if (connection.system_type === 'drais') {
-      try {
-        // Get active DRAIS connection's decrypted credentials for making the sync call
-        const draisConnResult = await query(
-          `SELECT api_key_encrypted, api_secret_encrypted, base_url 
-           FROM external_connections 
-           WHERE system_type = 'drais' AND is_active = true LIMIT 1`,
-          []
-        );
-
-        if (draisConnResult.rows.length > 0) {
-          const draisConn = draisConnResult.rows[0];
-
-          try {
-            const drais_key = decrypt(draisConn.api_key_encrypted);
-            const drais_secret = decrypt(draisConn.api_secret_encrypted);
-
-            // Call DRAIS API to sync new keys
-            const syncResponse = await fetch(
-              new URL('/api/control/update-keys', draisConn.base_url).toString(),
-              {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-API-Key': drais_key,
-                  'X-API-Secret': drais_secret,
-                },
-                body: JSON.stringify({
-                  new_api_key: new_key_for_db,
-                  new_api_secret: new_secret_for_db,
-                  revoke_old_immediately: revoke_old_immediately || false,
-                }),
-              }
-            );
-
-            if (syncResponse.ok) {
-              drais_sync_status = 'synced';
-            } else {
-              drais_sync_status = 'sync_failed';
-              console.error('[Integrations] DRAIS sync failed:', syncResponse.status);
-            }
-          } catch (syncErr) {
-            drais_sync_status = 'sync_error';
-            console.error('[Integrations] DRAIS sync error:', syncErr);
-          }
-        }
-      } catch (err) {
-        console.warn('[Integrations] DRAIS sync skipped:', err);
-      }
-    }
-
     return NextResponse.json({
       success: true,
       data: {
@@ -221,11 +175,7 @@ export async function POST(request, { params }) {
         name: connection.name,
         rotated_at: new Date(),
       },
-      sync_status: drais_sync_status,
-      message:
-        drais_sync_status === 'synced'
-          ? 'Keys rotated and synced with DRAIS'
-          : 'Keys rotated successfully',
+      message: 'Keys changed',
     });
   } catch (error) {
     console.error('[Integrations] Key rotation error:', error);

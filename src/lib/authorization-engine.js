@@ -104,7 +104,7 @@ export async function getUserIdentity(userId) {
       ),
       // Staff record via foreign key
       query(
-        `SELECT s.id, COALESCE(s.name, s.full_name) AS name, s.email,
+        `SELECT s.id, COALESCE(s.name, to_jsonb(s)->>'full_name') AS name, s.email,
                 s.department_id, s.staff_status,
                 COALESCE(d.name, d.department_name) AS department_name
          FROM users u

@@ -41,7 +41,7 @@ export async function GET(request, { params }) {
 
     const usersResult = await query(
       `SELECT u.id, u.name, u.email,
-              COALESCE(s.name, s.full_name) AS staff_name,
+              COALESCE(s.name, to_jsonb(s)->>'full_name') AS staff_name,
               u.status AS account_status,
               COALESCE(d.name, d.department_name) AS department
        FROM staff_roles sr
@@ -49,7 +49,7 @@ export async function GET(request, { params }) {
        JOIN users u ON u.staff_id = s.id
        LEFT JOIN departments d ON s.department_id = d.id
        WHERE sr.role_id = $1
-       ORDER BY COALESCE(s.name, s.full_name) ASC`,
+       ORDER BY COALESCE(s.name, to_jsonb(s)->>'full_name') ASC`,
       [roleId]
     );
 

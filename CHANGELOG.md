@@ -12,6 +12,13 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.20.2 — 2027-01-02 — old pages that crashed
+
+- Documents → Templates, the old HR page and Document Settings (for people without the right) no longer crash. The old HR address opens HR Overview.
+- Generated Documents, Obligations, Profile and role details no longer ask the database for things it does not have.
+- Items: messages after saving or deleting show again, and a failed delete says so.
+- Integrations: new keys for DRAIS can no longer be made up by Jeton, which would only have cut the connection.
+
 ## 1.20.1 — 2027-01-02 — Somebody who may not see company figures gets their own pages instead of an error and zeros; signing in no longer gets stuck on the login page after following a link into Jeton; the splash shows from the first moment and goes as soon as Jeton is ready; signing in returns to the page that was asked for; a temporary password no longer holds up the next person on the same browser; the Jeton icon on every page
 
 ## 1.20.0 — 2027-01-02 — One Approvals page shows everything that waits for a decision: shares, dividends, payments, advances, loans, pay runs, contracts, documents, new logins and requests for a right; it says why something cannot be decided yet, and the right people are told

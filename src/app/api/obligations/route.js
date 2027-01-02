@@ -17,7 +17,7 @@ export async function GET(request) {
 
     let sql = `
       SELECT co.*,
-        c.name as client_name,
+        c.company_name as client_name,
         d.title as deal_title,
         sys.name as system_name,
         st.name as assigned_to_name,

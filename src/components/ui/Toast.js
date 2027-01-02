@@ -75,8 +75,8 @@ export function ToastProvider({ children }) {
     info:    (msg, opts) => toast('info', msg, opts),
     dismiss,
     showToast: (message, type = 'info') => toast(type, message),
-    // Legacy addToast support
-    addToast: ({ type, title, message }) => toast(type, message, { title }),
+    // Older pages call this both ways: addToast({ type, title, message }) and addToast(message, type).
+    addToast: (m, type) => (m && typeof m === 'object' ? toast(m.type || 'info', m.message, { title: m.title }) : toast(type || 'info', m)),
   }), [toast, dismiss]);
 
   // Register globally so api-client can show toasts

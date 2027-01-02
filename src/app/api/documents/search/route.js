@@ -12,9 +12,11 @@ export async function GET(request) {
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 200);
     const offset = parseInt(searchParams.get('offset') || '0', 10);
     const search = searchParams.get('search');
-    const documentType = searchParams.get('document_type');
-    const categoryId = searchParams.get('category_id');
-    const status = searchParams.get('status');
+    // The lists on the page send 'all' for "no filter".
+    const asked = (k) => { const v = searchParams.get(k); return v && v !== 'all' ? v : null; };
+    const documentType = asked('document_type');
+    const categoryId = asked('category_id');
+    const status = asked('status');
     const recipientEmail = searchParams.get('recipient_email');
     const recipientName = searchParams.get('recipient_name');
     const generatedBy = searchParams.get('generated_by');

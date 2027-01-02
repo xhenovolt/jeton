@@ -76,6 +76,10 @@ export default function DocumentSettingsPage() {
     return <div className="p-6">Loading settings...</div>;
   }
 
+  if (!branding) {
+    return <p role="alert" className="p-6 text-sm text-muted-foreground">Company details could not be opened. You may not have the right to see them.</p>;
+  }
+
   return (
     <div className="p-6 space-y-6">
       <div>

@@ -22,7 +22,7 @@ export async function GET() {
         u.profile_image_url, u.avatar_id, u.cover_image_url,
         u.department, u.hierarchy_level, u.bio, u.phone, u.timezone,
         u.last_active_device, u.created_at, u.updated_at, u.last_login,
-        s.full_name as staff_name, s.id as staff_id
+        COALESCE(s.name, to_jsonb(s)->>'full_name') as staff_name, s.id as staff_id
       FROM users u
       LEFT JOIN staff s ON s.user_id = u.id
       WHERE u.id = $1`,
