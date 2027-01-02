@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { requirePermission, getUserHierarchyLevel } from '@/lib/permissions.js';
+import { requirePermission } from '@/lib/permissions.js';
+import { tellDeciders } from '@/lib/waiting/service.js';
 import { logRbacEvent, extractRbacMetadata } from '@/lib/rbac-audit.js';
 
 // POST /api/approvals/request
@@ -59,42 +60,7 @@ export async function POST(request) {
     ]
   );
 
-  // Notify approvers: anyone with strictly higher authority than the
-  // requester. We don't try to be clever about department scoping here —
-  // the existing /api/approvals GET already filters by hierarchy.
-  try {
-    const requesterLevel = await getUserHierarchyLevel(auth.userId);
-    const approverCandidates = await query(
-      `SELECT DISTINCT u.id FROM users u
-         LEFT JOIN staff s   ON s.id = u.staff_id
-         LEFT JOIN staff_roles sr ON sr.staff_id = s.id
-         LEFT JOIN roles r   ON r.id = sr.role_id
-        WHERE u.is_active = TRUE
-          AND (
-            u.role = 'superadmin'
-            OR (r.hierarchy_level IS NOT NULL AND r.hierarchy_level < $1)
-          )
-        LIMIT 50`,
-      [requesterLevel]
-    );
-    if (approverCandidates.rows.length) {
-      const values = approverCandidates.rows
-        .map((_, i) => `($${i + 1}, $${approverCandidates.rows.length + 1}, $${approverCandidates.rows.length + 2}, $${approverCandidates.rows.length + 3}, $${approverCandidates.rows.length + 4})`)
-        .join(',');
-      await query(
-        `INSERT INTO notifications (user_id, type, title, message, link)
-         VALUES ${values}
-         ON CONFLICT DO NOTHING`,
-        [
-          ...approverCandidates.rows.map(r => r.id),
-          'approval_requested',
-          'Approval requested',
-          `${auth.userId} requested: ${action || required_permission}`,
-          `/app/admin/approvals?id=${result.rows[0].id}`,
-        ]
-      ).catch(() => {});
-    }
-  } catch {/* notifications are non-fatal */}
+  await tellDeciders('approvals', 'manage', auth.userId, 'Somebody asks for a right', String(action || required_permission).replace(/[_.]+/g, ' '));
 
   const meta = extractRbacMetadata(request);
   await logRbacEvent({

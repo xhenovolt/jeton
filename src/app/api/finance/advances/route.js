@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { tellDeciders } from '@/lib/waiting/service.js';
 import { requirePermission } from '@/lib/permissions.js';
 import { query } from '@/lib/db.js';
 
@@ -68,6 +69,7 @@ export async function POST(request) {
       [staff_id, amount, currency || 'UGX', reason, approved_by]
     );
 
+    await tellDeciders('payroll', 'approve', perm.auth.userId, 'A salary advance waits for approval', String(reason ?? '').slice(0, 120));
     return NextResponse.json(result.rows[0], { status: 201 });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 400 });

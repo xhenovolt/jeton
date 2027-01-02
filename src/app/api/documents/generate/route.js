@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { tellDeciders } from '@/lib/waiting/service.js';
 import { query } from '@/lib/db.js';
 import { requirePermission, hasPermission } from '@/lib/permissions.js';
 import { dispatch } from '@/lib/system-events.js';
@@ -70,6 +71,8 @@ export async function POST(request) {
       canIssueExceptional,
       allowMissing: body.allow_missing === true,
     });
+
+    if (document.lifecycle_status === 'pending_approval') await tellDeciders('documents', 'approve', auth.userId, 'A paper waits for approval', document.title);
 
     dispatch('document_generated', {
       entityType: 'generated_document',

@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState, useCallback } from 'react';
 import { Building2, Plus, X, Edit3, Trash2, Users, FileText, Target, Workflow, ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
@@ -339,9 +340,7 @@ export default function AdminDepartmentsPage() {
               <div className="space-y-2">
                 {detail.staff?.length ? detail.staff.map(s => (
                   <div key={s.id} className="flex items-center gap-3 px-4 py-3 rounded-xl bg-muted/30 dark:bg-white/[0.02] border border-border dark:border-white/[0.08]">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: 'var(--theme-primary, #3b82f6)' }}>
-                      {s.name?.[0]?.toUpperCase()}
-                    </div>
+                    <Face staff={s.id} name={s.name} className="h-8 w-8 text-xs" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-foreground">{s.name}</div>
                       <div className="text-xs text-muted-foreground">{s.position || s.role}</div>

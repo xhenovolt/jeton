@@ -27,8 +27,7 @@ import {
   Users,
   Wallet,
   Workflow,
-  Zap,
-} from 'lucide-react';
+  Zap, CheckCircle2 } from 'lucide-react';
 
 /**
  * The menu. Each link stands in the group where somebody would look for it; the sections are only headings.
@@ -38,6 +37,7 @@ import {
 export const menuItems = [
   { label: 'Dashboard', icon: Home, section: 'Daily', href: '/app/dashboard', description: 'How the company is doing', permission: 'dashboard.view' },
   { label: 'Command Center', icon: Zap, section: 'Daily', href: '/app/command-center', description: 'What needs a decision today', permission: 'command_center.view', minHierarchy: 3 },
+  { label: 'Approvals', icon: CheckCircle2, section: 'Daily', href: '/app/approvals', description: 'Everything that waits for a decision', permission: null },
   { label: 'Messages', icon: MessageCircle, section: 'Daily', href: '/app/communication', description: 'Chats and calls with colleagues', permission: 'communication.view' },
   { label: 'SMS', icon: MessageSquareText, section: 'Daily', href: '/app/sms', description: 'Text messages to customers and staff', permission: 'sms.view' },
   { label: 'Notifications', icon: Bell, section: 'Daily', href: '/app/notifications', description: 'What happened that concerns you', permission: null },
@@ -139,6 +139,7 @@ export const menuItems = [
       { label: 'Design Templates', href: '/app/designs/templates', description: 'Designs to start from', permission: 'designs.view' },
       { label: 'Brand Kits', href: '/app/designs/brandkits', description: 'Colours, fonts and logos', permission: 'designs.view' },
       { label: 'Design Assets', href: '/app/designs/assets', description: 'Pictures used in designs', permission: 'designs.view' },
+      { label: 'Photo Editor', href: '/app/photo-editor', description: 'Change a picture, simply or with every tool', permission: null },
       { label: 'Media Library', href: '/app/media', description: 'Files, images and videos', permission: 'media.view' },
     ],
   },
@@ -212,6 +213,7 @@ export const menuItems = [
       { label: 'Typography', href: '/app/settings/typography', description: 'Font, size and weight', permission: null },
       { label: 'Login Page', href: '/app/settings/login', description: 'Login design and holiday greetings', permission: 'settings.manage' },
       { label: 'Invoice Themes', href: '/app/settings/invoice-themes', description: 'Colours and layout of invoices', permission: 'invoices.manage_themes' },
+      { label: 'File Storage', href: '/app/settings/storage', description: 'Jeton’s own storage or Cloudinary', permission: 'database.superadmin' },
       { label: 'Active Sessions', href: '/app/settings/sessions', description: 'Devices that are signed in', permission: null },
     ],
   },

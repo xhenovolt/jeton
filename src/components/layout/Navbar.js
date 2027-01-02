@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X, LogOut, Settings, ChevronDown, Bell, Sun, Moon, Monitor, Palette, Type, Check, CheckCheck } from 'lucide-react';
@@ -542,11 +543,7 @@ export function Navbar() {
             onMouseEnter={e => e.currentTarget.style.background = 'var(--sidebar-hover)'}
             onMouseLeave={e => e.currentTarget.style.background = ''}
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg text-xs font-bold text-white overflow-hidden"
-              style={{ background: `linear-gradient(135deg, var(--theme-primary, #3b82f6), var(--theme-accent, #6366f1))` }}
-            >
-              {getAvatarText()}
-            </div>
+            <Face user={user?.id} name={user?.name || user?.full_name || user?.email} className="h-8 w-8 text-xs" />
             <div className="hidden sm:flex flex-col items-start">
               <p className="text-sm font-medium leading-tight" style={{ color: 'var(--navbar-text)' }}>
                 {loading ? '...' : user?.name || user?.full_name || 'User'}
@@ -562,11 +559,7 @@ export function Navbar() {
             <div className="absolute right-0 mt-2 w-64 rounded-xl shadow-2xl z-50 overflow-hidden" style={{ background: 'var(--theme-navbar)', border: '1px solid var(--navbar-border)' }}>
               <div className="p-4" style={{ borderBottom: '1px solid var(--navbar-border)' }}>
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg text-sm font-bold text-white flex items-center justify-center"
-                    style={{ background: `linear-gradient(135deg, var(--theme-primary, #3b82f6), var(--theme-accent, #6366f1))` }}
-                  >
-                    {getAvatarText()}
-                  </div>
+                  <Face user={user?.id} name={user?.name || user?.full_name || user?.email} className="h-10 w-10 text-sm" />
                   <div>
                     <p className="font-semibold text-sm" style={{ color: 'var(--navbar-text)' }}>{user?.name || user?.full_name || 'User'}</p>
                     <p className="text-xs" style={{ color: 'var(--navbar-muted)' }}>{user?.email}</p>

@@ -8,21 +8,16 @@ import Modal from '@/components/ui/Modal';
 import { Ask, Loaded, Pill, sendJson, useLoad } from '@/components/drais-control/kit';
 import { date, link } from '@/components/payroll/parts';
 import { FILE_KINDS, PROOF, missing } from '@/lib/people/rules';
+import { Face, facesChanged } from './Face';
 import TakePicture from './TakePicture';
 
-/** A small round photo, or the first letter of the name. */
-export function Face({ photo, name, className = 'h-10 w-10 text-sm' }) {
-  const [bad, setBad] = useState(null);
-  // eslint-disable-next-line @next/next/no-img-element
-  if (photo && bad !== photo) return <img src={`/api/people/files/${photo}`} alt="" loading="lazy" onError={() => setBad(photo)} className={`${className} shrink-0 rounded-full object-cover`} />;
-  return <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300`}>{name?.charAt(0)}</span>;
-}
+export { Face };
 export const Missing = ({ of }) => (of ? missing(of).map((t) => <Pill key={t} label={t} tone="warn" />) : null);
 
 const MAIN = { person: ['id_front', 'id_back', 'passport', 'licence'], company: ['registration'] }; const MORE = ['tin', 'letter', 'cv', 'certificate', 'other'];
 export default function PersonFiles({ staff, holder, onChange }) {
   const url = `/api/people/files?${staff ? `staff=${staff}` : `holder=${holder}`}`; const load = useLoad(url); const { showToast } = useToast(); const [taking, setTaking] = useState(null); const [ask, setAsk] = useState(null); const [open, setOpen] = useState(null); const d = load.data;
-  const changed = () => { load.reload(); onChange?.(); };
+  const changed = () => { load.reload(); facesChanged(); onChange?.(); };
   const remove = (id, name) => setAsk({ title: `Remove ${name.toLowerCase() === name ? name : name[0].toLowerCase() + name.slice(1)}?`, text: d.name, button: 'Remove', danger: true, done: 'Removed', send: () => sendJson(`/api/people/files?id=${id}`, null, 'DELETE') });
   const Row = ({ f, kind }) => (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
@@ -42,7 +37,7 @@ export default function PersonFiles({ staff, holder, onChange }) {
           <Face photo={d.photo} name={d.name} className="h-28 w-28 text-3xl" />
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">{d.may.papers && (d.proof === 'ok' ? <Pill label={d.company ? 'Registration on file' : 'ID on file'} tone="good" /> : <Pill label={d.company ? 'No registration' : PROOF[d.proof]} tone="warn" />)}</div>
-            {d.may.addPhoto && <div className="flex flex-wrap gap-2"><Button size="sm" variant={d.photo ? 'outline' : 'default'} onClick={() => setTaking({ kind: 'photo', kinds: ['photo'] })}>{d.photo ? 'Change photo' : 'Add photo'}</Button>{d.photo && <Button size="sm" variant="ghost" onClick={() => remove(d.photo, 'the photo')}>Remove photo</Button>}</div>}
+            {d.may.addPhoto && <div className="flex flex-wrap gap-2"><Button size="sm" variant={d.photo ? 'outline' : 'default'} onClick={() => setTaking({ kind: 'photo', kinds: ['photo'] })}>{d.photo ? 'Change photo' : 'Add photo'}</Button>{d.photo && <Button size="sm" variant="outline" onClick={() => setTaking({ kind: 'photo', kinds: ['photo'], from: `/api/people/files/${d.photo}` })}>Edit photo</Button>}{d.photo && <Button size="sm" variant="ghost" onClick={() => remove(d.photo, 'the photo')}>Remove photo</Button>}</div>}
           </div>
         </div>
         {d.may.papers ? <div>

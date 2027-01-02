@@ -1,5 +1,7 @@
 'use client';
 
+import { WaitingCount } from './use-waiting';
+import { Face } from '@/components/people/Face';
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -138,9 +140,7 @@ export function MobileDrawer({ isOpen, onClose }) {
           className="p-6 border-b border-border"
         >
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-blue-600/20 text-lg font-semibold">
-              {(permUser?.name || permUser?.email || '?').slice(0, 1).toUpperCase()}
-            </div>
+            <Face user={permUser?.id} name={permUser?.name || permUser?.email} className="h-12 w-12 text-lg" />
             <div>
               <p className="font-semibold text-foreground text-sm">
                 {permUser?.name || permUser?.full_name || permUser?.email || ''}
@@ -188,7 +188,7 @@ export function MobileDrawer({ isOpen, onClose }) {
                       }`}
                     >
                       <Icon size={20} />
-                      <span className="text-sm">{item.label}</span>
+                      <span className="flex-1 text-sm">{item.label}</span><WaitingCount href={item.href} />
                       {isItemActive && (
                         <motion.div
                           layoutId="activeMobileIndicator"

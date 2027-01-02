@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState } from 'react';
 import { Users, Shield, ShieldCheck, Edit, X, Check, UserX, UserCheck, Search, ChevronDown, MoreVertical, Trash2 } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
@@ -266,12 +267,7 @@ export default function AdminUsersPage() {
             >
               {/* User info */}
               <div className="flex items-center gap-3">
-                <div
-                  className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold text-foreground shrink-0"
-                  style={{ background: `linear-gradient(135deg, var(--theme-primary, #3b82f6), var(--theme-accent, #6366f1))` }}
-                >
-                  {(u.name || u.email).split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
-                </div>
+                <Face user={u.id} name={u.name || u.email} className="h-9 w-9 text-xs" />
                 <div className="min-w-0">
                   <p className="font-medium text-foreground text-sm truncate">{u.name || 'No name'}</p>
                   <p className="text-xs text-muted-foreground truncate">{u.email}</p>

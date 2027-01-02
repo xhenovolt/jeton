@@ -32,7 +32,8 @@ export default function DocumentDetailPage({ params }) {
   const [saving, setSaving] = useState(false);
   const [commentBody, setCommentBody] = useState('');
   const [showApprovalModal, setShowApprovalModal] = useState(false);
-  const [approverIds, setApproverIds] = useState('');
+  const [approverIds, setApproverIds] = useState([]); const [approvers, setApprovers] = useState([]);
+  useEffect(() => { if (showApprovalModal) fetchWithAuth(`/api/documents/${id}/approvals`).then((r) => r.json()).then((j) => setApprovers(j.data ?? [])).catch(() => {}); }, [showApprovalModal, id]);
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [linkForm, setLinkForm] = useState({ entity_type: 'system', entity_id: '' });
   const [showACLModal, setShowACLModal] = useState(false);
@@ -95,13 +96,13 @@ export default function DocumentDetailPage({ params }) {
   };
 
   const submitForReview = async () => {
-    const ids = approverIds.split(',').map(s => s.trim()).filter(Boolean);
-    if (!ids.length) { toast.error('Add at least one approver UUID'); return; }
+    const ids = approverIds;
+    if (!ids.length) { toast.error('Choose at least one person'); return; }
     const r = await fetchWithAuth(`/api/documents/${id}/approvals`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ approver_ids: ids }),
     }).then(x => x.json());
-    if (r.success) { setShowApprovalModal(false); setApproverIds(''); toast.success('Sent for review'); load(); }
+    if (r.success) { setShowApprovalModal(false); setApproverIds([]); toast.success('Sent for review'); load(); }
     else toast.error(r.error || 'Failed');
   };
 
@@ -372,10 +373,9 @@ export default function DocumentDetailPage({ params }) {
       {showApprovalModal && (
         <Modal title="Send for Review" onClose={() => setShowApprovalModal(false)} onConfirm={submitForReview} confirmLabel="Send">
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Approver UUIDs (comma separated)</label>
-            <input value={approverIds} onChange={e => setApproverIds(e.target.value)}
-              placeholder="uuid1, uuid2"
-              className="w-full px-3 py-2 bg-background border border-border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring" />
+            <p className="mb-2 text-sm text-muted-foreground">Who has to approve it?</p>
+            <div className="max-h-64 space-y-1 overflow-y-auto">{approvers.map((p) => <label key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted"><input type="checkbox" className="h-4 w-4 accent-primary" checked={approverIds.includes(p.id)} onChange={(e) => setApproverIds((x) => (e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id)))} />{p.name}</label>)}</div>
+            {!approvers.length && <p className="text-sm text-muted-foreground">Nobody has the right to approve documents yet. A superadmin gives it under Permission Manager.</p>}
           </div>
         </Modal>
       )}

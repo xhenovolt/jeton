@@ -6,6 +6,7 @@
  * staff creation flow at POST /api/staff (with account details).
  */
 
+import { tellDeciders } from '@/lib/waiting/service.js';
 import { NextResponse } from 'next/server.js';
 
 export async function POST() {
@@ -123,6 +124,8 @@ async function _disabledRegisterLogic(request) {
       response.cookies.set('jeton_session', sessionId, cookieOptions);
       return response;
     }
+
+    await tellDeciders('users', 'update', user.id, 'A new login waits to be let in', email);
 
     // For non-first users, respond with pending message (no session)
     return NextResponse.json(

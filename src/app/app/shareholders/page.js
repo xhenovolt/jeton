@@ -1,6 +1,6 @@
 'use client';
 /** Who owns the company, every change in that, dividends and what a share is worth. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ import { BODIES, count, KINDS, OPEN, today, VALUE_KINDS } from '@/lib/shareholde
 
 export default function ShareholdersPage() {
   const [on, setOn] = useState(today()); const load = useLoad(`/api/shareholders?on=${on}`); const [tab, setTab] = useState('people'); const [ask, setAsk] = useState(null); const [making, setMaking] = useState(null); const [open, setOpen] = useState(null);
+  // From Approvals: straight to the change, or to the list, that waits.
+  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get('change')) { setTab('moves'); setOpen(q.get('change')); } else if (q.get('tab')) setTab(q.get('tab')); }, []);
   const d = load.data; const waiting = d?.moves.filter((m) => OPEN.includes(m.state)).length ?? 0; const shown = open && d?.moves.find((m) => m.id === open);
   const all = { d, setAsk, setMaking, setOpen, reload: load.reload, on, setOn, setTab };
   return (

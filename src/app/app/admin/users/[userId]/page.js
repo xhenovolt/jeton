@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -165,17 +166,7 @@ export default function UserDetailPage() {
 
             <div className="space-y-4">
               <div className="flex items-center gap-6 mb-6">
-                {user.profile_photo_url ? (
-                  <img
-                    src={user.profile_photo_url}
-                    alt={user.username}
-                    className="w-20 h-20 rounded-full"
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-full bg-blue-600 text-foreground text-2xl font-semibold flex items-center justify-center">
-                    {getAvatarText()}
-                  </div>
-                )}
+                <Face user={userId} src={user.profile_photo_url} name={user.full_name || user.username || user.email} className="h-20 w-20 text-2xl" />
 
                 {editMode && (
                   <input

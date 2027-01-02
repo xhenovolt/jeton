@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState, useCallback } from 'react';
 import { MessageSquare, Send, Reply, Pencil, Trash2, CheckCircle2, CornerDownRight, X } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
@@ -103,9 +104,7 @@ export default function RecordComments({ entityType, entityId }) {
   const CommentItem = ({ comment, isReply = false }) => (
     <div className={`${isReply ? 'ml-8 pl-3 border-l-2 border-border' : ''} py-3`}>
       <div className="flex items-start gap-3">
-        <div className="w-7 h-7 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0 dark:bg-blue-900/30 dark:text-blue-300">
-          {comment.author_name?.charAt(0) || '?'}
-        </div>
+        <Face user={comment.author_id} name={comment.author_name} className="h-7 w-7 text-xs" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <span className="text-sm font-medium text-foreground">{comment.author_name || 'Unknown'}</span>

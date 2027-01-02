@@ -26,8 +26,8 @@ export async function filesOf(who, id, papers) {
 /** For lists: everybody's photo, and whether the company knows who they are. */
 export async function overview(who, papers) {
   await ensurePeople();
-  const all = (await query(`SELECT p.id, to_jsonb(p)->>'kind' AS kind, COALESCE((SELECT json_agg(json_build_object('id', f.id, 'kind', f.kind, 'expires', f.expires_on::text)) FROM person_files f WHERE f.${COLUMN[who]} = p.id AND f.removed_at IS NULL), '[]'::json) AS files FROM ${TABLE[who]} p`)).rows;
-  return Object.fromEntries(all.map(({ id, kind, files }) => { const company = who === 'holder' && kind === 'company'; return [id, { photo: files.find((f) => f.kind === 'photo')?.id ?? null, proof: papers ? proofOf(files, { company, today: today() }) : null, company }]; }));
+  const all = (await query(`SELECT p.id, p.name, to_jsonb(p)->>'kind' AS kind, COALESCE((SELECT json_agg(json_build_object('id', f.id, 'kind', f.kind, 'expires', f.expires_on::text)) FROM person_files f WHERE f.${COLUMN[who]} = p.id AND f.removed_at IS NULL), '[]'::json) AS files FROM ${TABLE[who]} p`)).rows;
+  return Object.fromEntries(all.map(({ id, name, kind, files }) => { const company = who === 'holder' && kind === 'company'; return [id, { name, photo: files.find((f) => f.kind === 'photo')?.id ?? null, proof: papers ? proofOf(files, { company, today: today() }) : null, company }]; }));
 }
 export async function addFile(who, id, info, bytes, userId) {
   const f = cleanFile(info, bytes); await ensurePeople();
@@ -49,3 +49,17 @@ export async function unknownPeople() {
   const names = (await query(`SELECT id, name FROM staff WHERE COALESCE(is_active, TRUE) AND COALESCE(status, '') NOT IN ('terminated', 'inactive', 'resigned') UNION ALL SELECT id, name FROM equity_holders`)).rows;
   return names.map((n) => ({ name: n.name, ...(staff[n.id] ?? holders[n.id]) }));
 }
+
+const LINK = `(to_jsonb(u)->>'staff_id' = s.id::text OR to_jsonb(s)->>'user_id' = u.id::text OR to_jsonb(s)->>'linked_user_id' = u.id::text)`;
+/** Does this login belong to somebody who works here? */
+export const isStaff = async (userId) => (await query(`SELECT 1 FROM users u JOIN staff s ON ${LINK} WHERE u.id = $1 LIMIT 1`, [userId])).rows.length > 0;
+/** The official photo first; else the picture somebody chose themselves. */
+export async function faces(userId, all) {
+  await ensurePeople();
+  const own = (await query(`SELECT u.id, NULLIF(to_jsonb(u)->>'profile_image_url', '') AS picked, (SELECT f.id FROM staff s JOIN person_files f ON f.staff_id = s.id AND f.kind = 'photo' AND f.removed_at IS NULL WHERE ${LINK} LIMIT 1) AS photo,
+    (SELECT f.id FROM equity_holders h JOIN person_files f ON f.holder_id = h.id AND f.kind = 'photo' AND f.removed_at IS NULL WHERE h.user_id = u.id AND u.id = $1 LIMIT 1) AS held FROM users u WHERE $2::boolean OR u.id = $1`, [userId, all])).rows;
+  const staff = all ? (await query(`SELECT staff_id, id FROM person_files WHERE staff_id IS NOT NULL AND kind = 'photo' AND removed_at IS NULL`)).rows : []; const at = (id) => `/api/people/files/${id}`;
+  return { users: Object.fromEntries(own.map((u) => [u.id, u.photo ? at(u.photo) : u.held ? at(u.held) : u.picked]).filter(([, x]) => x)), staff: Object.fromEntries(staff.map((s) => [s.staff_id, at(s.id)])) };
+}
+/** Is this the photo of the person who asks? */
+export const isOwnPhoto = async (fileId, userId) => (await query(`SELECT 1 FROM person_files f WHERE f.id = $1 AND f.kind = 'photo' AND (EXISTS (SELECT 1 FROM equity_holders h WHERE h.id = f.holder_id AND h.user_id = $2) OR EXISTS (SELECT 1 FROM staff s JOIN users u ON ${LINK} WHERE s.id = f.staff_id AND u.id = $2))`, [fileId, userId])).rows.length > 0;

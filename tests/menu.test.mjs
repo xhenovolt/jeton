@@ -17,7 +17,7 @@ test('a page lights up the nearest link', () => {
 });
 test('what somebody may not open is not shown, and moving a link keeps its right', () => {
   const see = (rights, hierarchyLevel = 5) => (filterMenuByPermissions(menuItems, { user: {}, hierarchyLevel, hasPermission: (p) => rights.includes(p), hasModuleAccess: () => false }) ?? []).flatMap((i) => i.submenu ?? [i]).map((l) => l.href);
-  const open = ['/app/notifications', '/app/my-pay', '/app/payment-approvals', '/app/settings', '/app/settings/appearance', '/app/settings/typography', '/app/settings/sessions'];
+  const open = ['/app/approvals', '/app/notifications', '/app/my-pay', '/app/payment-approvals', '/app/photo-editor', '/app/settings', '/app/settings/appearance', '/app/settings/typography', '/app/settings/sessions'];
   assert.deepEqual(see([]), open); assert.ok(!see(['roles.manage', 'audit.view', 'departments.view', 'command_center.view'], 5).some((h) => !open.includes(h))); assert.ok(see(['roles.manage'], 2).includes('/app/admin/roles'));
   assert.equal(filterMenuByPermissions(menuItems, {}), null);
   for (const [p, r] of [['/app/payroll/1', 'payroll.view'], ['/app/admin/departments', 'departments.view'], ['/app/licenses', 'licenses.view'], ['/app/finance/loans', 'finance.manage'], ['/app/shareholders/1', 'shareholders.view'], ['/app/admin/database', 'database.superadmin']]) assert.equal(getRoutePermission(p), r);

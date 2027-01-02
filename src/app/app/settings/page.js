@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Save, User, Lock, Bell, DollarSign, Palette, ChevronRight, MessageSquare, Building2, ShieldCheck, Briefcase } from 'lucide-react';
+import { Save, User, Lock, Bell, DollarSign, Palette, ChevronRight, MessageSquare, Building2, ShieldCheck, Briefcase, HardDrive } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { usePermissions } from '@/components/providers/PermissionProvider';
 import Link from 'next/link';
@@ -54,6 +54,7 @@ export default function SettingsPage() {
           { href: '/app/settings/appearance', icon: Palette, label: 'Appearance', desc: 'Theme & colors' },
           { href: '/app/settings/login', icon: Palette, label: 'Login Page', desc: 'Design and holiday greetings' },
           { href: '/app/settings/communication', icon: MessageSquare, label: 'Communication', desc: 'Calls, chat & file sharing' },
+          { href: '/app/settings/storage', icon: HardDrive, label: 'File Storage', desc: 'Jeton’s own storage or Cloudinary' },
           { href: '/app/settings/security', icon: ShieldCheck, label: 'Security', desc: 'Biometric login & passkeys' },
         ].map(item => (
           <Link key={item.href} href={item.href} className="flex items-center justify-between p-4 bg-card border border-border rounded-xl hover:bg-muted/50 transition group">

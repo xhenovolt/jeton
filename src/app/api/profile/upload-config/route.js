@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { getCurrentUserOrThrow } from '@/lib/current-user';
 import { getCloudinaryConfig } from '@/lib/cloudinary-utils';
+import { isOurs } from '@/lib/storage/service.js';
 
 /**
  * GET /api/profile/upload-config — Get Cloudinary upload config for client-side uploads
@@ -43,6 +44,8 @@ export async function POST(request) {
     if (!validTypes.includes(imageType)) {
       return NextResponse.json({ error: 'Invalid imageType. Must be "profile" or "cover"' }, { status: 400 });
     }
+
+    if (typeof imageUrl !== 'string' || !(await isOurs(imageUrl))) return NextResponse.json({ error: 'Upload the picture here first' }, { status: 400 });
 
     const field = imageType === 'profile' ? 'profile_image_url' : 'cover_image_url';
 

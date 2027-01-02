@@ -101,7 +101,7 @@ export default function ApprovalsPage() {
       <div>
         <h1 className="text-2xl font-bold text-foreground">Approval Workflow</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Review and manage requests that require hierarchical approval
+          Requests for a right. <a href="/app/approvals" className="text-primary underline underline-offset-2">Everything that waits, from all parts of Jeton</a>
         </p>
       </div>
 

@@ -478,6 +478,7 @@ export default function StaffPage() {
       <div style={{ marginLeft: Math.min(depth * 24, 120) }} className="py-2">
         <div className="flex items-center gap-2 text-sm flex-wrap">
           {depth > 0 && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
+          <Face staff={node.id} name={node.name} className="h-7 w-7 text-xs" />
           <PresenceDot status={presence} />
           <span className="font-medium text-foreground">{node.name}</span>
           {node.position && <span className="text-muted-foreground">— {node.position}</span>}

@@ -31,7 +31,7 @@ export default function PaymentApprovals() {
   const finish = (r) => setAsk({ title: 'Finish this payment', text: `${r.what}, ${price(r)}. It is recorded now, exactly as it was approved.`, button: 'Finish', send: () => sendJson(r.path, r.body, r.method), done: 'Recorded' });
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-      <Head title="Payment Approvals" note="Large payments wait here until a second person agrees." load={load} />
+      <Head title="Payment Approvals" note="Large payments wait here until a second person agrees." load={load}><Link href="/app/approvals" className="text-sm font-medium text-primary underline-offset-2 hover:underline">All approvals</Link></Head>
       <Loaded load={load}>{(d) => {
         const turn = d.mayApprove ? d.list.filter((r) => !r.mine && r.state === 'waiting') : []; const mine = d.list.filter((r) => r.mine && ['waiting', 'approved', 'using', 'unclear'].includes(r.state)); const shown = new Set([...turn, ...mine].map((r) => r.id));
         return (<>

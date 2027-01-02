@@ -1,0 +1,22 @@
+/** The tools of the photo editor: name, key, and what can be set for each. */
+import { Blend, Brush, Circle, Crop, Droplet, Eraser, Eye, Hand, Lasso, Minus, Move, PaintBucket, Pipette, Spline, Square, SquareDashed, Stamp, Sun, Type, Wand2, Bandage, Search, CircleDashed, Moon, Waves, Contrast, Palette } from 'lucide-react';
+
+export const TOOLS = [
+  ['move', 'Move', 'V', Move], ['rect', 'Select a rectangle', 'M', SquareDashed], ['oval', 'Select an oval', 'M', CircleDashed], ['lasso', 'Select by drawing around', 'L', Lasso], ['poly', 'Select corner by corner', 'L', Spline], ['wand', 'Select a colour', 'W', Wand2], ['crop', 'Crop', 'C', Crop], ['picker', 'Pick a colour', 'I', Pipette],
+  ['spot', 'Remove spots', 'J', Bandage], ['redeye', 'Red eyes', 'J', Eye], ['brush', 'Brush', 'B', Brush], ['clone', 'Copy from another place', 'S', Stamp], ['eraser', 'Eraser', 'E', Eraser], ['bucket', 'Fill', 'G', PaintBucket], ['gradient', 'Colour flow', 'G', Blend],
+  ['blur', 'Soften', 'R', Droplet], ['sharpen', 'Sharpen', 'R', Contrast], ['smudge', 'Smudge', 'R', Waves], ['dodge', 'Lighten', 'O', Sun], ['burn', 'Darken', 'O', Moon], ['colour', 'More colour', 'O', Palette], ['pale', 'Less colour', 'O', Circle],
+  ['text', 'Text', 'T', Type], ['box', 'Rectangle', 'U', Square], ['disc', 'Oval', 'U', Circle], ['line', 'Line', 'U', Minus], ['hand', 'Move the view', 'H', Hand], ['zoom', 'Zoom', 'Z', Search],
+].map(([id, name, key, Icon]) => ({ id, name, key, Icon }));
+export const BRUSHES = new Set(['brush', 'eraser', 'clone', 'spot', 'redeye', 'blur', 'sharpen', 'smudge', 'dodge', 'burn', 'colour', 'pale']); export const TOUCH = new Set(['redeye', 'blur', 'sharpen', 'smudge', 'dodge', 'burn', 'colour', 'pale']);
+export const SELECTS = new Set(['rect', 'oval', 'lasso', 'poly', 'wand']);
+export const BLENDS = [['source-over', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light'], ['darken', 'Darken'], ['lighten', 'Lighten'], ['color-dodge', 'Colour dodge'], ['color-burn', 'Colour burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Colour'], ['luminosity', 'Light']];
+export const LIGHT = [['brightness', 'Brightness'], ['contrast', 'Contrast'], ['highlights', 'Bright parts'], ['shadows', 'Dark parts'], ['warmth', 'Warmth'], ['saturation', 'Colour']]; export const MORE_LIGHT = [['exposure', 'Exposure'], ['vibrance', 'Vibrance'], ['tint', 'Green to pink'], ['hue', 'Turn colours'], ['fade', 'Faded'], ['vignette', 'Dark corners']];
+export const LOOKS = [['None', {}, null], ['Bright', { brightness: 12, contrast: 10, vibrance: 20 }, null], ['Vivid', { contrast: 18, saturation: 22, vibrance: 25 }, null], ['Warm', { warmth: 28, brightness: 4, vibrance: 12 }, null], ['Cool', { warmth: -28, contrast: 8 }, null], ['Soft', { contrast: -18, brightness: 8, fade: 15 }, null], ['Old', { fade: 30, warmth: 18, saturation: -25, vignette: 30 }, null], ['Black and white', { contrast: 14 }, 'gray'], ['Brown', { contrast: 6 }, 'sepia'], ['Strong', { contrast: 35, saturation: -15, vignette: 45, shadows: 8 }, null]];
+/** Changes that are worked into the layer: name, what of pixels.js, and what can be set: key, label, least, most, start, step. */
+export const FILTERS = [
+  ['Levels', 'levels', [['black', 'Darkest', 0, 200, 0], ['middle', 'Middle', 0.2, 3, 1, 0.05], ['white', 'Lightest', 55, 255, 255]]], ['Curves', 'curves', [['dark', 'Dark', -100, 100, 0], ['middle', 'Middle', -100, 100, 0], ['bright', 'Light', -100, 100, 0]], ['all', 'red', 'green', 'blue']], ['Automatic', 'auto', []],
+  ['Soften', 'blur', [['radius', 'How much', 1, 60, 5]]], ['Sharpen', 'sharpen', [['amount', 'How much', 5, 200, 60], ['radius', 'Width', 1, 10, 2]]], ['Smooth skin', 'smooth', [['amount', 'How much', 5, 100, 55]]],
+  ['Grain', 'noise', [['amount', 'How much', 2, 80, 20]]], ['Blocks', 'pixelate', [['size', 'Size', 3, 80, 14]]], ['Few colours', 'posterize', [['steps', 'Steps', 2, 12, 5]]], ['Black or white only', 'threshold', [['at', 'Border', 1, 254, 128]]],
+  ['Black and white', 'gray', []], ['Brown', 'sepia', []], ['Opposite colours', 'invert', []], ['Relief', 'emboss', []], ['Pencil lines', 'outline', []],
+];
+export const SHAPES = [['free', 'Free'], ['square', 'Square', 1], ['passport', 'Passport, 35 × 45', 35 / 45], ['43', '4 × 3', 4 / 3], ['32', '3 × 2', 1.5], ['169', '16 × 9', 16 / 9], ['a4', 'A4 page', 210 / 297]];

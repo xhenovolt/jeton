@@ -14,6 +14,7 @@
  * Access: superadmin or users with roles.manage permission.
  */
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState, useCallback } from 'react';
 import {
   Shield, User, Users, Search, RefreshCw, Loader2, AlertCircle,
@@ -220,9 +221,7 @@ export default function AuthorityInspectorPage() {
                   onClick={() => setExpanded(prev => ({ ...prev, [u.id]: !prev[u.id] }))}
                 >
                   {/* User icon */}
-                  <div className="w-9 h-9 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center font-bold text-sm flex-shrink-0 dark:bg-violet-900/30 dark:text-violet-300">
-                    {u.name?.charAt(0) || u.email?.charAt(0) || '?'}
-                  </div>
+                  <Face user={u.id} name={u.name || u.email} className="h-9 w-9 text-sm" />
 
                   {/* Identity */}
                   <div className="flex-1 min-w-0">

@@ -1,5 +1,6 @@
 'use client';
 /** Payroll: pay runs, people and their pay, advances, PAYE and NSSF, and the rates. */
+import { Face } from '@/components/people/Face';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -57,7 +58,7 @@ function People({ may, settings }) {
     <Loaded load={load}>{({ people }) => (
       <Panel flush title="People and their pay" note="Everybody in Staff who still works here.">
         <Rows rows={people} id={(p) => p.id} empty="There is nobody in Staff yet. Add people under People, Team." cols={[
-          { label: 'Name', cell: (p) => <div>{p.name}{p.position && <div className="text-xs font-normal text-muted-foreground">{p.position}</div>}</div> },
+          { label: 'Name', cell: (p) => <div className="flex items-center gap-2"><Face staff={p.id} name={p.name} className="h-8 w-8 text-xs" /><div>{p.name}{p.position && <div className="text-xs font-normal text-muted-foreground">{p.position}</div>}</div></div> },
           { label: 'Monthly pay', right: true, cell: (p) => (p.salary ? `${p.currency} ${money(p.salary)}` : <span className="text-muted-foreground">Not set</span>) },
           { label: 'Extras', cell: (p) => (p.extras.length ? p.extras.map((x) => `${x.name} ${x.take ? '−' : '+'}${money(x.amount)}`).join(', ') : '–') },
           { label: 'Tax and NSSF', cell: how },

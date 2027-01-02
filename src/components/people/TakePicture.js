@@ -4,12 +4,14 @@
  * "Use the camera", and off again as soon as the picture is taken or the window is closed.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, FileUp, Loader2, RefreshCw } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { Camera, FileUp, Loader2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Modal from '@/components/ui/Modal';
 import { Problem, field } from '@/components/drais-control/kit';
 import { FILE_KINDS, MAX_FILE } from '@/lib/people/rules';
 
+const EditPhoto = dynamic(() => import('@/components/photo/EditPhoto'), { ssr: false });
 const CAMERA = { NotAllowedError: 'The browser does not let Jeton use the camera. Allow it in the address bar, or choose a file.', NotFoundError: 'No camera was found on this device. Choose a file.', NotReadableError: 'Another program is using the camera. Close it and try again, or choose a file.' };
 const noCamera = () => new Error(CAMERA[window.isSecureContext ? 'NotFoundError' : 'x'] ?? 'The camera only works when Jeton is opened with https. Choose a file.');
 const toBlob = (canvas, q) => new Promise((ok, bad) => canvas.toBlob((b) => (b ? ok(b) : bad(new Error('The picture could not be made. Try another one.'))), 'image/jpeg', q));
@@ -22,9 +24,9 @@ async function shrink(pic, square, at) {
 }
 const loadPic = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('This picture cannot be opened. Choose a JPG or a PNG.')); i.src = src; });
 
-export default function TakePicture({ kind: first, kinds, url, who, onClose, onDone }) {
+export default function TakePicture({ kind: first, kinds, url, who, from, onClose, onDone }) {
   const [kind, setKind] = useState(first ?? kinds[0]); const k = FILE_KINDS[kind]; const photo = kind === 'photo';
-  const [info, setInfo] = useState({ name: '', number: '', expires: '' }); const [live, setLive] = useState(null); const [got, setGot] = useState(null); const [at, setAt] = useState(0.3); const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [back, setBack] = useState(!photo);
+  const [info, setInfo] = useState({ name: '', number: '', expires: '' }); const [live, setLive] = useState(null); const [got, setGot] = useState(null); const [at, setAt] = useState(0.3); const [busy, setBusy] = useState(false); const [error, setError] = useState(null); const [editing, setEditing] = useState(from ?? null); const [back, setBack] = useState(!photo);
   const video = useRef(null); const stream = useRef(null); const input = useRef(null); const asked = useRef(0);
   const off = useCallback(() => { asked.current += 1; stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; setLive(null); }, []);
   useEffect(() => off, [off]);
@@ -40,7 +42,7 @@ export default function TakePicture({ kind: first, kinds, url, who, onClose, onD
     } catch (e) { setError(CAMERA[e.name] ? new Error(CAMERA[e.name]) : e); }
     setBusy(false);
   };
-  const keep = (blob, pic) => setGot({ blob, pic, src: blob.type === 'application/pdf' ? null : URL.createObjectURL(blob), long: pic && pic.naturalWidth !== pic.naturalHeight });
+  const keep = (blob, pic) => setGot({ blob, pic, src: blob.type === 'application/pdf' ? null : URL.createObjectURL(blob), long: pic && (pic.naturalWidth || pic.width) !== (pic.naturalHeight || pic.height) });
   const snap = async () => { try { const b = await shrink(video.current, photo, 0.5); off(); keep(b, null); } catch (e) { setError(e); } };
   const choose = async (f) => {
     if (!f) return; setError(null); off(); setBusy(true);
@@ -49,6 +51,7 @@ export default function TakePicture({ kind: first, kinds, url, who, onClose, onD
     } catch (e) { setError(e); } setBusy(false); if (input.current) input.current.value = '';
   };
   const move = async (v) => { setAt(v); try { keep(await shrink(got.pic, true, v), got.pic); } catch (e) { setError(e); } };
+  const edited = async (c) => { setEditing(null); setError(null); try { keep(await shrink(c, photo, at), c); } catch (e) { setError(e); } };
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setError(null);
     try {
@@ -58,7 +61,8 @@ export default function TakePicture({ kind: first, kinds, url, who, onClose, onD
   };
   const label = 'block text-sm font-medium text-foreground'; const round = photo ? 'aspect-square w-full max-w-xs mx-auto' : 'max-h-[50vh] w-full';
   return (
-    <Modal isOpen onClose={() => { if (!busy || live) onClose(); }} title={photo ? `Photo of ${who}` : `Add a paper of ${who}`} size="sm">
+    <>
+    <Modal isOpen onClose={() => { if (editing) return; if (!busy || live) onClose(); }} title={photo ? `Photo of ${who}` : `Add a paper of ${who}`} size="sm">
       <form onSubmit={save} className="space-y-4">
         {!photo && kinds.length > 1 && <label className={label}>What it is<select value={kind} onChange={(e) => setKind(e.target.value)} className={`${field} mt-1 font-normal`}>{kinds.map((x) => <option key={x} value={x}>{FILE_KINDS[x].name}</option>)}</select></label>}
         {live && <div className="space-y-3">
@@ -68,6 +72,7 @@ export default function TakePicture({ kind: first, kinds, url, who, onClose, onD
         {got && <div className="space-y-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {got.src ? <img src={got.src} alt="What will be saved" className={`${round} rounded-lg object-contain`} /> : <p className="rounded-lg border border-border p-4 text-sm text-foreground">{got.blob.name}</p>}
+          {got.src && <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => setEditing(got.pic ?? got.src)}><SlidersHorizontal className="mr-1.5 h-4 w-4" /> Edit the picture</Button>}
           {photo && got.long && <label className={label}>Move the picture<input type="range" min="0" max="1" step="0.05" value={at} onChange={(e) => move(Number(e.target.value))} className="mt-2 w-full" /></label>}
           {!photo && !k.proof && <label className={label}>Name<input maxLength={150} value={info.name} placeholder={k.name} onChange={(e) => setInfo({ ...info, name: e.target.value })} className={`${field} mt-1 font-normal`} /></label>}
           {k.proof && <div className="grid gap-3 sm:grid-cols-2">
@@ -84,5 +89,7 @@ export default function TakePicture({ kind: first, kinds, url, who, onClose, onD
         {got && <div className="flex gap-2"><Button type="button" variant="outline" className="flex-1" disabled={busy} onClick={() => setGot(null)}>Take another</Button><Button type="submit" className="flex-1" disabled={busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}</Button></div>}
       </form>
     </Modal>
+    {editing && <EditPhoto from={editing} name={who} ratio={photo ? 'square' : 'free'} onDone={edited} onClose={() => { setEditing(null); if (from && !got) onClose(); }} />}
+    </>
   );
 }

@@ -28,6 +28,7 @@ const OPEN = new Map(Object.entries({
   'reporting a fault or asking for a feature is for everybody': ['POST bug-reports', 'POST feature-requests', 'POST issues/auto-log'],
   'the record of which pages they opened': ['POST activity'],
   'their own words and files in a conversation': ['POST comments', 'POST communication/calls/signal', 'POST communication/upload'],
+  'lib/storage/may.js asks for the right of each use; a chat file or their own picture is for everybody': ['POST files', 'POST files/ticket'],
   'called by another system, which proves itself another way': ['POST drais/webhook', 'POST finance/marzpay/webhook', 'POST sms/egosms/[token]'],
 }).flatMap(([why, names]) => names.map((name) => [name, why])));
 

@@ -7,7 +7,7 @@ import { query } from '@/lib/db.js';
 import { verifyAuth } from '@/lib/auth-utils.js';
 import { getUserHierarchyLevel } from '@/lib/permissions.js';
 import { logRbacEvent, extractRbacMetadata } from '@/lib/rbac-audit.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { hasPermission, requirePermission } from '@/lib/permissions.js';
 
 export async function GET(request) {
   try {
@@ -47,17 +47,17 @@ export async function GET(request) {
         FROM approval_requests ar
         JOIN users u_req ON ar.requester_user_id = u_req.id
         WHERE ar.status = 'pending'
-          AND $1 < (
+          AND ($4 OR $1 < (
             SELECT COALESCE(MIN(r.hierarchy_level), 5)
             FROM users u2
             JOIN staff s2 ON u2.staff_id = s2.id
             JOIN staff_roles sr2 ON sr2.staff_id = s2.id
             JOIN roles r ON sr2.role_id = r.id
             WHERE u2.id = ar.requester_user_id
-          )
+          ))
         ORDER BY ar.created_at DESC
         LIMIT $2 OFFSET $3`;
-      params = [hierarchyLevel, limit, offset];
+      params = [hierarchyLevel, limit, offset, await hasPermission(auth.userId, 'approvals', 'override', auth.role)];
     }
 
     const result = await query(sql, params);

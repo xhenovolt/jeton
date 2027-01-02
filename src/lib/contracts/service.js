@@ -5,6 +5,7 @@
  * a normal Jeton document (generated_documents): numbered, frozen, with a QR code that leads to the public check page.
  * After that nothing in it changes; a new version is a new paper that replaces the old one.
  */
+import { tellDeciders } from '../waiting/service.js';
 import { query, withTransaction } from '../db.js';
 import { getActiveBranding, getDefaultBranding } from '../company-branding.js';
 import { formatDocumentWithBranding, verificationUrl, hasVerificationSecret } from '../document-generation.js';
@@ -198,6 +199,7 @@ export async function finishContract(id, version, user, maySign) {
           [doc.id, state, state === 'executed' ? 'executed' : 'issued', user.userId]);
       },
     });
+    if (document.lifecycle_status === 'pending_approval') await tellDeciders('documents', 'approve', user.userId, 'A contract waits for approval', document.title);
     return { number: document.unique_id, saved: c.signers.filter((s) => s.saved).map((s) => s.name || s.role), missing: p.missing };
   } catch (e) { if (e instanceof DocumentValidationError) no(e.message, 422); throw e; }
 }

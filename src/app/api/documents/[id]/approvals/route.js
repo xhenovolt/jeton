@@ -1,6 +1,17 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
-import { requirePermission } from '@/lib/permissions.js';
+import { hasPermission, requirePermission } from '@/lib/permissions.js';
+import { verifyAuth } from '@/lib/auth-utils.js';
+import { createNotification } from '@/lib/communication-notifications.js';
+
+// GET /api/documents/[id]/approvals — who may be asked to approve
+export async function GET(request) {
+  const perm = await requirePermission(request, 'documents.view');
+  if (perm instanceof NextResponse) return perm;
+  const people = (await query(`SELECT id, role, COALESCE(NULLIF(to_jsonb(u)->>'name', ''), email) AS name FROM users u WHERE is_active = TRUE ORDER BY 3`)).rows;
+  const may = await Promise.all(people.map((p) => p.role === 'superadmin' || hasPermission(p.id, 'documents', 'approve', p.role)));
+  return NextResponse.json({ success: true, data: people.filter((_, i) => may[i]).map(({ id, name }) => ({ id, name: id === perm.auth.userId ? `${name} (you)` : name })) });
+}
 
 // POST /api/documents/[id]/approvals — submit for approval (creates approval steps)
 export async function POST(request, { params }) {
@@ -17,15 +28,19 @@ export async function POST(request, { params }) {
   await query(`UPDATE documents SET approval_status = 'in_review' WHERE id = $1`, [id]);
   await query('DELETE FROM document_approvals WHERE document_id = $1 AND status = $2', [id, 'pending']);
 
+  // A document that was sent before keeps its earlier answers, so the new steps come after them.
+  const before = (await query('SELECT COALESCE(MAX(step_order), 0)::int AS n FROM document_approvals WHERE document_id = $1', [id])).rows[0].n;
   const out = [];
   for (let i = 0; i < approver_ids.length; i++) {
     const r = await query(
       `INSERT INTO document_approvals (document_id, step_order, approver_id, status)
        VALUES ($1,$2,$3,'pending') RETURNING *`,
-      [id, i + 1, approver_ids[i]]
+      [id, before + i + 1, approver_ids[i]]
     );
     out.push(r.rows[0]);
   }
+  const title = (await query('SELECT title FROM documents WHERE id = $1', [id])).rows[0]?.title; const from = (await verifyAuth(request))?.userId;
+  await Promise.all(approver_ids.filter((x) => x !== from).map((x) => createNotification({ recipientUserId: x, actorUserId: from, type: 'info', title: 'A document waits for your approval', message: title, actionUrl: '/app/approvals' })));
   return NextResponse.json({ success: true, data: out });
 }
 

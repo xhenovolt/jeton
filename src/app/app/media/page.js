@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { fetchWithAuth } from '@/lib/fetch-client';
 import { useToast } from '@/components/ui/Toast';
@@ -7,8 +8,7 @@ import { confirmDelete } from '@/lib/confirm';
 import { withApprovalPrompt } from '@/lib/approval-prompt';
 import {
   Image as ImgIcon, Video, Music, FileText, Archive, File as FileIco,
-  Upload, Search, Download, Eye, Trash2, X, Loader2, AlertTriangle,
-} from 'lucide-react';
+  Upload, Search, Download, Eye, Trash2, X, Loader2, AlertTriangle, SlidersHorizontal } from 'lucide-react';
 
 // ─── File-type taxonomy ────────────────────────────────────────────────────
 const FILE_TYPES = [
@@ -388,6 +388,10 @@ function MediaCard({ m, onPreview, onDownload, onDelete }) {
               className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer">
               <Eye className="w-4 h-4" />
             </button>
+            {isImage && <Link href={`/app/photo-editor?media=${m.id}&name=${encodeURIComponent(m.original_filename || 'photo')}`} title="Edit" aria-label="Edit the picture"
+              className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground">
+              <SlidersHorizontal className="w-4 h-4" />
+            </Link>}
             <button onClick={onDownload} title="Download"
               className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground cursor-pointer">
               <Download className="w-4 h-4" />

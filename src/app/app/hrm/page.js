@@ -1,5 +1,6 @@
 'use client';
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState } from 'react';
 import { Users, Building2, Plus, Mail, Phone, X, ChevronRight, UserPlus, Briefcase, Award } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
@@ -146,9 +147,7 @@ export default function HRMPage() {
               <div key={emp.id} className="p-4 hover:bg-muted/30 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-700 dark:text-blue-400 font-medium text-sm shrink-0">
-                      {emp.first_name?.[0]}{emp.last_name?.[0]}
-                    </div>
+                    <Face staff={emp.id} name={emp.first_name || emp.last_name} className="h-10 w-10 text-sm" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="font-medium text-foreground truncate">{emp.first_name} {emp.last_name}</h3>

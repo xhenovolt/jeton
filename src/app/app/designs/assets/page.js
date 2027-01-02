@@ -1,5 +1,6 @@
 'use client';
 
+import { sendFile } from '@/lib/storage/send';
 import { useEffect, useState, useRef } from 'react';
 import { Image as ImgIcon, Plus, Search, X, Loader2, Upload } from 'lucide-react';
 import { fetchWithAuth } from '@/lib/fetch-client';
@@ -31,14 +32,7 @@ export default function DesignAssetsPage() {
     if (!file) return;
     setUploading(true);
     try {
-      // Upload via existing internal upload endpoint or Cloudinary helper.
-      // Fall back to a generic /api/upload route if it exists.
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('folder', 'jeton/designs');
-      const r = await fetch('/api/upload', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json();
-      if (!r.ok || !data.url) throw new Error(data.error || 'Upload failed');
+      const data = await sendFile(file, 'design');
       setForm(s => ({
         ...s,
         file_url: data.url,

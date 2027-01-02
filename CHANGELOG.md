@@ -12,6 +12,15 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.20.0 — 2027-01-02 — One Approvals page shows everything that waits for a decision: shares, dividends, payments, advances, loans, pay runs, contracts, documents, new logins and requests for a right; it says why something cannot be decided yet, and the right people are told
+
+## 1.19.0 — 2027-01-02 — A photo editor, faces beside names, and a choice of where files are kept
+
+- Photo Editor (Designs and Media): a simple view to crop, straighten, brighten, filter, repair, change the background and write on a picture, and a view with all tools: layers with masks and mixing, selections, brushes, copying from another place, shapes, colour flow, levels, curves and filters. It opens from a person's photo and from the Media Library too. Everything happens in the browser until it is saved.
+- The photo of an employee is shown beside their name in the menu, Team, Users, Departments, Payroll, messages and comments. A login that is not of the staff sees only its own.
+- Settings, File Storage: a superadmin chooses Jeton's own storage or a Cloudinary account, by pasting its address. The login is tried out first, kept locked and never shown. If Cloudinary does not answer, the file is kept in Jeton's own storage. Photos and ID copies of people never go to Cloudinary.
+- Repaired: uploading a design asset never worked; chat files and profile pictures failed without Cloudinary; the list of allowed chat files was not understood when it held endings such as pdf.
+
 ## 1.18.0 — 2027-01-02 — Photos and ID copies of employees and shareholders, and a menu in order
 
 - Photo and papers: take a picture with the camera or choose a file, for every employee (Team) and shareholder. National ID front and back, passport, driving permit, certificate of registration, TIN, letters, CV and other papers, with the number and the last valid day.

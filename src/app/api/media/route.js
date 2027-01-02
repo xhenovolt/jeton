@@ -151,6 +151,10 @@ export async function DELETE(request) {
       })]
     ).catch(() => {});
 
+    // A file in Jeton's own storage goes with it, so that it does not take up room for ever.
+    const own = m.storage_provider === 'neon' && m.public_id ? (await query(`DELETE FROM stored_files WHERE id::text = $1 AND purpose = 'media' RETURNING id`, [m.public_id]).catch(() => ({ rows: [] }))).rows.length > 0 : false;
+    if (own) return NextResponse.json({ success: true, message: 'File deleted.', storage_object_retained: false });
+
     // The database row is gone; the bytes are still at the storage provider.
     // Say so rather than implying the file itself was purged.
     return NextResponse.json({

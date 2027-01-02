@@ -5,6 +5,7 @@
  * WebRTC-based with screen sharing support
  */
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -194,11 +195,7 @@ export function CallUI({
           ) : (
             <div className="text-center">
               <div className="w-32 h-32 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-6">
-                <img
-                  src={`https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(conversationName)}&size=128`}
-                  alt=""
-                  className="w-28 h-28 rounded-full"
-                />
+                <Face name={conversationName} className="h-28 w-28 text-4xl" />
               </div>
               <h2 className="text-2xl font-bold text-white">{conversationName}</h2>
               <p className="text-white/60 mt-2 flex items-center justify-center gap-2">

@@ -6,6 +6,7 @@
  * Features: collapse/expand, tooltips, active states, dark mode, keyboard nav
  */
 
+import { WaitingCount } from './use-waiting';
 import { useState, useEffect, useRef, Fragment } from 'react';
 import Link from 'next/link';
 import { JetonIcon } from '@/components/Logo';
@@ -186,6 +187,7 @@ export default function Sidebar() {
                         {item.label}
                       </motion.span>
                     )}
+                    <WaitingCount href={item.href} small={isCollapsed} />
                     {isItemActive && (
                       <motion.div
                         layoutId="activeSidebarDirect"

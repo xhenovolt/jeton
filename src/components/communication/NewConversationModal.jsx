@@ -5,6 +5,7 @@
  * NO manual username typing. Uses searchable staff/user list with role and hierarchy filtering.
  */
 
+import { Face } from '@/components/people/Face';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Search, Users, MessageCircle, Check, Loader2, Filter } from 'lucide-react';
@@ -226,11 +227,7 @@ export function NewConversationModal({ isOpen, onClose, onCreateConversation }) 
                     isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
                   }`}
                 >
-                  <img
-                    src={user.avatar_url || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(user.full_name || user.email)}&size=40`}
-                    alt=""
-                    className="w-10 h-10 rounded-full bg-muted"
-                  />
+                  <Face user={user.id} name={user.full_name || user.email} className="h-10 w-10 text-sm" />
                   <div className="flex-1 text-left min-w-0">
                     <p className="text-sm font-medium text-foreground truncate">
                       {user.full_name || user.email}

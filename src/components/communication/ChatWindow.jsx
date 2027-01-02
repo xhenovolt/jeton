@@ -6,6 +6,8 @@
  * message status (sent/delivered/read), typing indicators, media preview
  */
 
+import { Face } from '@/components/people/Face';
+import { sendFile } from '@/lib/storage/send';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Send, Paperclip, Image as ImageIcon, X, Check, CheckCheck,
@@ -248,30 +250,7 @@ export function ChatWindow({
     try {
       let attachData = null;
       if (attachment) {
-        const configRes = await api.post('/api/communication/upload', {
-          fileName: attachment.file.name,
-          fileType: attachment.file.type,
-          fileSize: attachment.file.size,
-        }, { silent: true });
-
-        if (configRes.ok) {
-          const { cloudName, uploadPreset, folder } = configRes.data;
-          if (cloudName && uploadPreset) {
-            const formData = new FormData();
-            formData.append('file', attachment.file);
-            formData.append('upload_preset', uploadPreset);
-            formData.append('folder', folder);
-            const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, { method: 'POST', body: formData });
-            const uploadData = await uploadRes.json();
-            if (uploadData.secure_url) {
-              attachData = { url: uploadData.secure_url, type: attachment.type, name: attachment.file.name, size: attachment.file.size };
-            }
-          }
-        } else {
-          toast.error(configRes.error || 'Upload failed');
-          setSending(false);
-          return;
-        }
+        try { attachData = { url: (await sendFile(attachment.file, 'chat')).url, type: attachment.type, name: attachment.file.name, size: attachment.file.size }; } catch (e) { toast.error(e.message); setSending(false); return; }
       }
       await onSendMessage(text, attachData);
       setText('');
@@ -409,11 +388,7 @@ export function ChatWindow({
                 )}
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} gap-2`}>
                   {!isOwn && (
-                    <img
-                      src={msg.sender_avatar || `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(msg.sender_name || 'U')}&size=32`}
-                      alt=""
-                      className="w-7 h-7 rounded-full bg-muted shrink-0 mt-1"
-                    />
+                    <Face user={msg.sender_id} src={msg.sender_avatar} name={msg.sender_name} className="mt-1 h-7 w-7 text-xs" />
                   )}
                   <div className={`max-w-xs sm:max-w-sm px-3 py-2 rounded-2xl ${
                     isOwn ? 'bg-primary text-primary-foreground rounded-br-md' : 'bg-card border border-border text-foreground rounded-bl-md'

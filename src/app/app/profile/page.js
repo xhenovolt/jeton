@@ -5,6 +5,8 @@
  * Tabs: Overview, Activity, Permissions, Devices
  */
 
+import { Face } from '@/components/people/Face';
+import { sendFile } from '@/lib/storage/send';
 import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -534,34 +536,9 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Get upload config
-    const configRes = await api.get('/api/profile/upload-config', { silent: true });
-    if (!configRes.ok) {
-      toast.error('Upload not configured');
-      return;
-    }
-
-    const { cloudName, uploadPreset, folder } = configRes.data;
-
-    if (!cloudName || !uploadPreset) {
-      toast.error('Cloudinary not configured. Using avatar system instead.');
-      return;
-    }
-
     toast.info('Uploading image...');
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', uploadPreset);
-    formData.append('folder', folder);
-
     try {
-      const uploadRes = await fetch(
-        `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-        { method: 'POST', body: formData }
-      );
-      const uploadData = await uploadRes.json();
-
+      const uploadData = { secure_url: (await sendFile(file, type === 'profile' ? 'profile' : 'cover')).url };
       if (uploadData.secure_url) {
         const saveRes = await api.post('/api/profile/upload-config', {
           imageUrl: uploadData.secure_url,
@@ -575,8 +552,8 @@ export default function ProfilePage() {
           }));
         }
       }
-    } catch {
-      toast.error('Upload failed. Try again.');
+    } catch (e) {
+      toast.error(e.message || 'Upload failed. Try again.');
     }
   };
 
@@ -624,11 +601,7 @@ export default function ProfilePage() {
           {/* Avatar + Name */}
           <div className="px-6 pb-6 -mt-12 flex items-end gap-4">
             <div className="relative group">
-              <img
-                src={avatarUrl}
-                alt="Avatar"
-                className="w-24 h-24 rounded-full border-4 border-background bg-muted object-cover"
-              />
+              <Face user={profile?.id} src={avatarUrl} name={profile?.full_name || profile?.email} className="h-24 w-24 border-4 border-background text-3xl" />
               <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1">
                 <button
                   onClick={() => setShowAvatarPicker(true)}

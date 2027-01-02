@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db.js';
+import { storedFile } from '@/lib/storage/service.js';
 import { requirePermission } from '@/lib/permissions.js';
 
 // GET /api/media/[id]/download
@@ -25,7 +26,8 @@ export async function GET(request, { params }) {
   if (!sourceUrl)
     return NextResponse.json({ success: false, error: 'No storage URL on record' }, { status: 409 });
 
-  const upstream = await fetch(sourceUrl);
+  const own = /^\/api\/files\/([0-9a-f-]{36})$/.exec(sourceUrl);
+  const upstream = own ? new Response((await storedFile(own[1]).catch(() => null))?.content ?? null, { status: 200 }) : await fetch(sourceUrl);
   if (!upstream.ok)
     return NextResponse.json({ success: false, error: `Upstream ${upstream.status}` }, { status: 502 });
 
