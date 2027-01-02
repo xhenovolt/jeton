@@ -12,6 +12,8 @@ Bump rules (used by `scripts/version.js`):
 - **PATCH** — bug fix, polish, copy change, additive idempotent migration,
   "coming soon" states, small UX improvements.
 
+## 1.20.1 — 2027-01-02 — Somebody who may not see company figures gets their own pages instead of an error and zeros; signing in no longer gets stuck on the login page after following a link into Jeton; the splash shows from the first moment and goes as soon as Jeton is ready; signing in returns to the page that was asked for; a temporary password no longer holds up the next person on the same browser; the Jeton icon on every page
+
 ## 1.20.0 — 2027-01-02 — One Approvals page shows everything that waits for a decision: shares, dividends, payments, advances, loans, pay runs, contracts, documents, new logins and requests for a right; it says why something cannot be decided yet, and the right people are told
 
 ## 1.19.0 — 2027-01-02 — A photo editor, faces beside names, and a choice of where files are kept

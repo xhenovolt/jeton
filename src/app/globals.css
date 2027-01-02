@@ -191,7 +191,12 @@
 .animate-particle-4 { animation: particle-drift-4 9s ease-in-out infinite; }
 .animate-particle-5 { animation: particle-drift-5 11s ease-in-out infinite; }
 
-/* Splash screen animations */
+/* Splash screen: once per visit. data-splash is "on", then "off" while it fades. The animation takes it away after 8 seconds if the
+   scripts of the page never arrive. */
+.jeton-splash { display: none; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: space-between; background: #0f172a; transition: opacity .25s ease-out; }
+html[data-splash] .jeton-splash { display: flex; animation: splash-gives-up .3s 8s forwards; }
+html[data-splash='off'] .jeton-splash { opacity: 0; pointer-events: none; }
+@keyframes splash-gives-up { to { opacity: 0; visibility: hidden; } }
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }

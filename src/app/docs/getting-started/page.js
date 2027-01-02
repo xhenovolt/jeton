@@ -58,7 +58,7 @@ export default function GettingStartedPage() {
             <LogIn className="w-5 h-5 text-muted-foreground" />
             <div>
               <p className="text-sm font-medium text-foreground">Go to your Jeton URL</p>
-              <p className="text-xs text-muted-foreground">e.g. https://jeton.yourdomain.com/auth/signin</p>
+              <p className="text-xs text-muted-foreground">e.g. https://jeton.yourdomain.com/login</p>
             </div>
           </div>
         </Step>

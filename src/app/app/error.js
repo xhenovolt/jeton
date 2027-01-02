@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { JetonIcon } from '@/components/Logo';
 import { AlertTriangle, LayoutDashboard, Home, RefreshCcw } from 'lucide-react';
 
 /**
@@ -16,6 +17,7 @@ export default function AppError({ error, reset }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center">
+        <div className="mb-6 flex justify-center"><JetonIcon size={48} /></div>
         <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-6">
           <AlertTriangle className="w-8 h-8 text-red-600" />
         </div>

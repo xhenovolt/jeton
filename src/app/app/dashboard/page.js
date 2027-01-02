@@ -28,6 +28,7 @@ import { usePermissions } from '@/components/providers/PermissionProvider';
 import { SkeletonDashboard } from '@/components/ui/Skeleton';
 import { PageTransition } from '@/components/ui/PageTransition';
 import Link from 'next/link';
+import Welcome from '@/components/dashboard/Welcome';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -122,6 +123,9 @@ export default function DashboardPage() {
     return hasPermission(perm) || hasModuleAccess(perm.split('.')[0]);
   };
 
+  // Asking for figures somebody may not see only brought back a refusal, shown above a row of zeros.
+  const mayFigures = !!user && hasPermission('dashboard.view');
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -155,7 +159,7 @@ export default function DashboardPage() {
       }
     };
 
-    if (!permLoading) {
+    if (!permLoading && mayFigures) {
       fetchData();
       const interval = setInterval(fetchData, 30000);
       return () => {
@@ -165,11 +169,15 @@ export default function DashboardPage() {
     }
     // refreshKey lets the Retry button re-run this effect on demand rather
     // than waiting out the 30s poll.
-  }, [permLoading, refreshKey]);
+  }, [permLoading, mayFigures, refreshKey]);
 
-  if (loading || permLoading) {
+  if (user && !permLoading && !mayFigures) return <Welcome />;
+
+  // No figures yet is not the same as figures of zero.
+  if (loading || permLoading || (user && !data)) {
     return (
-      <div className="p-6">
+      <div className="space-y-4 p-6">
+        {loadError && <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">{loadError}</p>}
         <SkeletonDashboard />
       </div>
     );

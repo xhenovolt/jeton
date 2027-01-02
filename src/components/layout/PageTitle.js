@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { JetonIcon } from '@/components/Logo';
 
 /**
  * Page Title Component
@@ -39,7 +40,8 @@ export function PageTitle() {
   }
 
   return (
-    <div className="px-6 py-3 border-b border-border bg-background">
+    <div className="flex items-center gap-2 border-b border-border bg-background px-6 py-3">
+      <span className="md:hidden"><JetonIcon size={20} /></span>
       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{pageTitle}</p>
     </div>
   );

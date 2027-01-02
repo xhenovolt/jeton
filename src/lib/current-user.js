@@ -52,6 +52,7 @@ export async function getCurrentUser() {
       isSuperadmin: user.role === 'superadmin',
       is_superadmin: user.role === 'superadmin',
       createdAt: user.created_at,
+      mustSetPassword: user.must_reset_password === true,
     };
   } catch (error) {
     console.error('Error getting current user:', error.message);

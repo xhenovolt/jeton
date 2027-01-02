@@ -4,12 +4,12 @@
  * /setup-password
  * First-login forced password setup page.
  * Shown to users whose account was created by an admin with a temporary password.
- * After successful setup, the jeton_must_reset cookie is cleared and the user is
- * redirected to the main app.
+ * After that the user goes on to the main app.
  */
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { JetonIcon } from '@/components/Logo';
 import { Eye, EyeOff, ShieldCheck, Loader2 } from 'lucide-react';
 
 export default function SetupPasswordPage() {
@@ -54,7 +54,7 @@ export default function SetupPasswordPage() {
       }
 
       setSuccess(true);
-      setTimeout(() => router.replace('/app/dashboard'), 1500);
+      router.replace('/app/dashboard');
     } catch {
       setError('An error occurred. Please try again.');
     } finally {
@@ -70,9 +70,7 @@ export default function SetupPasswordPage() {
       <div className="w-full max-w-md space-y-6">
         {/* Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 shadow-lg shadow-blue-500/25 mx-auto">
-            <ShieldCheck className="w-8 h-8 text-white" />
-          </div>
+          <div className="inline-flex"><JetonIcon size={64} /></div>
           <h1 className="text-2xl font-bold text-foreground">Set Your Password</h1>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
             Your account was created with a temporary password. Please create a new permanent

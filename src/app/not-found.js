@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { JetonIcon } from '@/components/Logo';
 import { useRouter } from 'next/navigation';
 import { Home, LayoutDashboard, ArrowLeft, Search } from 'lucide-react';
 
@@ -12,6 +13,7 @@ export default function NotFound() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center">
+        <div className="mb-6 flex justify-center"><JetonIcon size={48} /></div>
         {/* Error code */}
         <div className="text-8xl font-black text-primary/20 select-none mb-2">404</div>
 
@@ -28,6 +30,7 @@ export default function NotFound() {
         <div className="flex flex-col sm:flex-row gap-3 justify-center mb-8">
           <Link
             href="/app/dashboard"
+            prefetch={false}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-lg font-medium text-sm hover:bg-primary/90 transition"
           >
             <LayoutDashboard size={16} />
@@ -56,6 +59,7 @@ export default function NotFound() {
               <Link
                 key={href}
                 href={href}
+                prefetch={false}
                 className="text-primary hover:underline"
               >
                 {label}

@@ -23,7 +23,7 @@ export default function DocsLayout({ children }) {
           </div>
           <div className="flex items-center gap-4">
             <Link href="/app/dashboard" className="text-sm text-muted-foreground hover:text-foreground transition">Dashboard</Link>
-            <Link href="/auth/signin" className="text-sm px-4 py-1.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition">Sign In</Link>
+            <Link href="/login" className="text-sm px-4 py-1.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition">Sign In</Link>
           </div>
         </div>
       </header>

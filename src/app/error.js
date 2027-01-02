@@ -2,12 +2,13 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { JetonIcon } from '@/components/Logo';
 import { AlertTriangle, LayoutDashboard, Home, RefreshCcw } from 'lucide-react';
 
 /**
  * Global Error Boundary
  * Catches runtime errors and displays a friendly recovery UI.
- * Must be a Client Component ("use client").
+ * Must be a Client Component ("use client"). The root layout is intact here, so no html or body.
  */
 export default function GlobalError({ error, reset }) {
   useEffect(() => {
@@ -16,10 +17,9 @@ export default function GlobalError({ error, reset }) {
   }, [error]);
 
   return (
-    <html>
-      <body>
         <div className="min-h-screen flex items-center justify-center bg-background px-4">
           <div className="max-w-md w-full text-center">
+        <div className="mb-6 flex justify-center"><JetonIcon size={48} /></div>
             {/* Icon */}
             <div className="inline-flex items-center justify-center w-16 h-16 bg-red-100 rounded-full mb-6">
               <AlertTriangle className="w-8 h-8 text-red-600" />
@@ -70,7 +70,5 @@ export default function GlobalError({ error, reset }) {
             </p>
           </div>
         </div>
-      </body>
-    </html>
   );
 }

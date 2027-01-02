@@ -28,21 +28,11 @@ const PROTECTED_PREFIXES = [
   '/setup-password',
 ];
 
-// Route for forced first-login password reset
-const SETUP_PASSWORD_ROUTE = '/setup-password';
-
 /**
  * Extract session ID from cookie — edge-safe, no verification
  */
 function getSessionCookie(request: NextRequest): string | null {
   return request.cookies.get('jeton_session')?.value ?? null;
-}
-
-/**
- * Check if user has a pending password reset cookie
- */
-function hasMustResetCookie(request: NextRequest): boolean {
-  return request.cookies.get('jeton_must_reset')?.value === '1';
 }
 
 export function middleware(request: NextRequest) {
@@ -52,16 +42,9 @@ export function middleware(request: NextRequest) {
   // ── DEBUG HEADER (visible in Vercel function logs) ───────────────────────
   const debugInfo = `path=${pathname} hasCookie=${hasSessionCookie}`;
 
-  // ── SETUP-PASSWORD GUARD ─────────────────────────────────────────────────
-  // If the user has `jeton_must_reset=1`, force them to /setup-password first.
-  // Allow /api routes regardless.
-  if (hasSessionCookie && hasMustResetCookie(request)) {
-    if (!pathname.startsWith(SETUP_PASSWORD_ROUTE) && !pathname.startsWith('/api')) {
-      console.info(`[Middleware] must-reset guard → ${SETUP_PASSWORD_ROUTE} (${debugInfo})`);
-      return NextResponse.redirect(new URL(SETUP_PASSWORD_ROUTE, request.url));
-    }
-    return NextResponse.next();
-  }
+  // A temporary password is checked against the database in the layouts of /app and
+  // /setup-password. A cookie for it used to stay behind and send the next person
+  // who signed in on the same browser to /setup-password without end.
 
   // ── PROTECTED ROUTES ─────────────────────────────────────────────────────
   // Only gate on cookie PRESENCE. Full session validation happens in the
@@ -90,6 +73,6 @@ export function middleware(request: NextRequest) {
  */
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|public).*)',
+    '/((?!api|_next/static|_next/image|favicon.ico|icons/|apple-touch-icon.png|manifest.json|public).*)',
   ],
 };

@@ -205,7 +205,7 @@ export function Navbar() {
   const handleLogout = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      localStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_token'); localStorage.removeItem('jeton.auth.v1');
       window.location.href = '/login';
     } catch (error) {
       console.error('Logout error:', error);

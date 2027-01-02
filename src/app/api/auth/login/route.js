@@ -186,17 +186,8 @@ export async function POST(request) {
     const cookieOptions = getSecureCookieOptions();
     response.cookies.set('jeton_session', sessionId, cookieOptions);
 
-    // Set a short-lived indicator cookie when password reset is required.
-    // Middleware uses this to guard all app routes until reset is complete.
-    if (mustReset) {
-      response.cookies.set('jeton_must_reset', '1', {
-        httpOnly: true,
-        sameSite: 'lax',
-        path: '/',
-        // Expires with the session
-        maxAge: 60 * 60 * 24 * 7,
-      });
-    }
+    // Older versions left a cookie about temporary passwords behind.
+    response.cookies.set('jeton_must_reset', '', { path: '/', maxAge: 0 });
 
     return response;
   } catch (error) {

@@ -55,12 +55,12 @@ export default function ApiPage() {
 
       <div className="p-4 bg-muted/30 border border-border rounded-xl mb-8 text-sm">
         <p className="font-medium text-foreground mb-2">Authentication</p>
-        <p className="text-muted-foreground">All API endpoints require a valid session cookie (<code className="bg-muted px-1 rounded font-mono text-xs">jeton_session</code>). Sign in first via <code className="bg-muted px-1 rounded font-mono text-xs">POST /api/auth/signin</code>, then include the cookie in subsequent requests.</p>
+        <p className="text-muted-foreground">All API endpoints require a valid session cookie (<code className="bg-muted px-1 rounded font-mono text-xs">jeton_session</code>). Sign in first via <code className="bg-muted px-1 rounded font-mono text-xs">POST /api/auth/login</code>, then include the cookie in subsequent requests.</p>
       </div>
 
       <h2 className="text-lg font-semibold text-foreground mb-4">Authentication</h2>
 
-      <Endpoint method="POST" path="/api/auth/signin"
+      <Endpoint method="POST" path="/api/auth/login"
         desc="Authenticate with email and password. Returns a session cookie on success."
         params={[
           ['email', 'string', true, 'User email address'],

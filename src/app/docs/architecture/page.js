@@ -35,7 +35,7 @@ export default async function ArchitecturePage() {
                 Signed in as <strong>{user.email}</strong> — role does not have superadmin access.
               </div>
             ) : (
-              <Link href="/auth/signin" className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 transition">
+              <Link href="/login" className="px-4 py-2 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 transition">
                 Sign In
               </Link>
             )}

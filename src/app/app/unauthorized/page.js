@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { JetonIcon } from '@/components/Logo';
 import { ShieldX, LayoutDashboard, Home } from 'lucide-react';
 
 export const metadata = { title: 'Access Denied — Jeton' };
@@ -11,6 +12,7 @@ export default function UnauthorizedPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="max-w-md w-full text-center">
+        <div className="mb-6 flex justify-center"><JetonIcon size={48} /></div>
 
         {/* Icon */}
         <div className="inline-flex items-center justify-center w-16 h-16 bg-amber-100 rounded-full mb-6">

@@ -28,6 +28,9 @@ export default async function AppLayout({ children }) {
     redirect('/login');
   }
 
+  // Somebody with a temporary password chooses their own first.
+  if (user.mustSetPassword) redirect('/setup-password');
+
   // Resolve the user's permissions HERE, on the server, and seed the context
   // with them.
   //

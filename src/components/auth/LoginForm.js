@@ -10,8 +10,14 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Loader2, ArrowRight, Fingerprint } from 'lucide-react';
 
+/** Where the person wanted to go before they had to sign in. Only pages inside the app. */
+const wanted = () => { const to = new URLSearchParams(window.location.search).get('next') ?? ''; return /^\/app(\/[\w./-]*)?$/.test(to) && to !== '/app' ? to : '/app/dashboard'; };
+
 export default function LoginForm() {
   const router = useRouter();
+  // A link into the app that was followed, or only seen, before signing in is remembered by the router as "go to /login". It has to
+  // forget that first, or the person stays on this page until they reload.
+  const enter = (to) => { router.refresh(); router.push(to); };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -20,7 +26,7 @@ export default function LoginForm() {
   // query the DB — it can only see the cookie, which may be stale.
   useEffect(() => {
     fetch('/api/auth/me', { credentials: 'include' })
-      .then(r => { if (r.ok) router.replace('/app/dashboard'); })
+      .then(r => { if (r.ok) enter(wanted()); })
       .catch(() => {}); // silent — let the user log in normally if check fails
   }, [router]);
   const [showPassword, setShowPassword] = useState(false);
@@ -43,6 +49,7 @@ export default function LoginForm() {
     setError('');
     setIsLoading(true);
 
+    // The button stays busy until the next page is there, so nobody signs in twice while it loads.
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -55,6 +62,7 @@ export default function LoginForm() {
 
       if (!response.ok) {
         setError(data.error || 'Login failed');
+        setIsLoading(false);
         return;
       }
 
@@ -71,15 +79,14 @@ export default function LoginForm() {
 
       // Redirect to forced password reset if flagged
       if (data.requirePasswordReset) {
-        router.push('/setup-password');
+        enter('/setup-password');
         return;
       }
 
-      router.push('/app/dashboard');
+      enter(wanted());
     } catch (err) {
       setError('An error occurred. Please try again.');
       console.error('Login error:', err);
-    } finally {
       setIsLoading(false);
     }
   }
@@ -143,7 +150,7 @@ export default function LoginForm() {
       // permissions after a different user signs in.
       try { window.localStorage.removeItem('jeton.auth.v1'); window.sessionStorage.removeItem('jeton_splash_shown'); } catch { /* ignore */ }
 
-      router.push('/app/dashboard');
+      enter(wanted());
     } catch {
       setError('Biometric authentication failed. Please try again.');
     } finally {
@@ -247,13 +254,7 @@ export default function LoginForm() {
         </>
       )}
 
-      {/* Register link */}
-      <p className="text-center text-sm text-muted-foreground">
-        Don&apos;t have an account?{' '}
-        <a href="/register" className="text-primary hover:text-primary/80 font:medium transition-colors">
-          Create one
-        </a>
-      </p>
+      <p className="text-center text-sm text-muted-foreground">No account yet? Ask your administrator.</p>
     </form>
   );
 }
